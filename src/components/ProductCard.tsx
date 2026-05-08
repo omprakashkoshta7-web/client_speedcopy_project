@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Product } from '../services/product.service';
+import { type Product } from '../services/product.service';
 import { 
   calculateDiscountInfo, 
   formatPriceDisplay, 

@@ -35,10 +35,10 @@ const CustomizationEditor: React.FC<CustomizationEditorProps> = ({ templateConfi
 
   return (
     <div className="space-y-4">
-      <CanvasPreview template={templateConfig.template} slotValues={slotValues} />
+      <CanvasPreview template={templateConfig.template} />
       {templateConfig.template.slots.map((slot: any) => (
         <div key={slot.slotId} className="border p-3 rounded mb-2">
-          <SlotToolbar slot={slot} value={slotValues[slot.slotId]} onAction={action => handleSlotAction(slot.slotId, action)} />
+          <SlotToolbar slot={slot} onAction={action => handleSlotAction(slot.slotId, action)} />
           {slot.type === 'image' ? (
             <ImageSlotEditor slot={slot} value={slotValues[slot.slotId]} onChange={val => handleSlotChange(slot.slotId, val)} />
           ) : slot.type === 'text' ? (

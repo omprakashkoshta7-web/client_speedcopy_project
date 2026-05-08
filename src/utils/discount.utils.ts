@@ -3,7 +3,7 @@
  * Backend-driven discount system for SpeedCopy products
  */
 
-import { Product } from '../services/product.service';
+import { type Product } from '../services/product.service';
 
 export interface DiscountInfo {
   hasDiscount: boolean;

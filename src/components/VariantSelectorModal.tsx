@@ -1,20 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import productService from '../services/product.service';
+import productService, { type ProductVariant } from '../services/product.service';
 import designService from '../services/design.service';
-
-interface Variant {
-  _id: string;
-  name: string;
-  sku?: string;
-  price?: number;
-  mrp?: number;
-  isActive?: boolean;
-  specifications?: Record<string, string>;
-  attributes?: Record<string, string>;
-  previewImages?: Array<{ url: string; type?: string }>;
-  pricing?: { salePrice?: number; mrp?: number };
-}
 
 interface Props {
   productId: string;
@@ -25,7 +12,7 @@ interface Props {
 
 const VariantSelectorModal: React.FC<Props> = ({ productId, productName, flowType = 'gifting', onClose }) => {
   const navigate = useNavigate();
-  const [variants, setVariants] = useState<Variant[]>([]);
+  const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [templateLoading, setTemplateLoading] = useState(false);
@@ -49,21 +36,32 @@ const VariantSelectorModal: React.FC<Props> = ({ productId, productName, flowTyp
     }
   };
 
-  const getVariantPrice = (v: Variant) => {
-    return v.pricing?.salePrice ?? v.price ?? v.pricing?.mrp ?? v.mrp ?? 0;
+  const getVariantPrice = (v: ProductVariant) => {
+    return v.additional_price ?? 0;
   };
 
-  const getVariantMrp = (v: Variant) => {
-    return v.pricing?.mrp ?? v.mrp ?? 0;
+  const getVariantMrp = (v: ProductVariant) => {
+    return v.additional_price ?? 0;
   };
 
-  const getVariantSpecs = (v: Variant): [string, string][] => {
-    const specs = v.specifications ?? v.attributes ?? {};
+  const getVariantSpecs = (v: ProductVariant): [string, string][] => {
+    const specs: Record<string, string> = {};
+    if (v.size) specs['Size'] = v.size_label || v.size;
+    if (v.paper_type) specs['Paper'] = v.paper_type;
+    if (v.cover_color_name) specs['Color'] = v.cover_color_name;
     return Object.entries(specs).filter(([, val]) => val);
   };
 
-  const getVariantThumb = (v: Variant): string => {
-    return v.previewImages?.[0]?.url ?? '';
+  const getVariantThumb = (_v: ProductVariant): string => {
+    return '';
+  };
+
+  const getVariantName = (v: ProductVariant): string => {
+    const parts = [];
+    if (v.size_label || v.size) parts.push(v.size_label || v.size);
+    if (v.paper_type) parts.push(v.paper_type);
+    if (v.cover_color_name) parts.push(v.cover_color_name);
+    return parts.join(' - ') || 'Variant';
   };
 
   const handleContinue = async () => {
@@ -84,9 +82,7 @@ const VariantSelectorModal: React.FC<Props> = ({ productId, productName, flowTyp
         } else {
           // Single template → go straight to slot-based customization editor
           const templateId =
-            config.data.defaultTemplateId ??
-            config.data.template?.id ??
-            (config.data.templates?.[0]?.id as string | undefined);
+            config.data.template?.id;
 
           const params = new URLSearchParams({
             productId,
@@ -202,7 +198,7 @@ const VariantSelectorModal: React.FC<Props> = ({ productId, productName, flowTyp
                       style={{ width: '52px', height: '52px', backgroundColor: '#f3f4f6' }}
                     >
                       {thumb ? (
-                        <img src={thumb} alt={v.name} className="w-full h-full object-cover" />
+                        <img src={thumb} alt={getVariantName(v)} className="w-full h-full object-cover" />
                       ) : (
                         <svg className="w-6 h-6 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -214,7 +210,7 @@ const VariantSelectorModal: React.FC<Props> = ({ productId, productName, flowTyp
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-semibold text-gray-900 truncate" style={{ fontSize: '13px' }}>
-                          {v.name}
+                          {getVariantName(v)}
                         </p>
                         <div className="flex items-center gap-1.5 flex-shrink-0">
                           {price > 0 && (
@@ -229,8 +225,8 @@ const VariantSelectorModal: React.FC<Props> = ({ productId, productName, flowTyp
                           )}
                         </div>
                       </div>
-                      {v.sku && (
-                        <p className="text-[10px] mt-0.5" style={{ color: '#9ca3af' }}>SKU: {v.sku}</p>
+                      {v._id && (
+                        <p className="text-[10px] mt-0.5" style={{ color: '#9ca3af' }}>ID: {v._id.slice(-6)}</p>
                       )}
                       {specs.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1.5">

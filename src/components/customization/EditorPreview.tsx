@@ -23,7 +23,6 @@ const EditorPreview: React.FC<EditorPreviewProps> = ({
 
   const canvasW = template.canvas.width  || 600;
   const canvasH = template.canvas.height || 600;
-  const aspectRatio = canvasH / canvasW;
 
   return (
     <div className="flex-1 flex items-center justify-center bg-gray-100 overflow-auto p-4 pb-24">

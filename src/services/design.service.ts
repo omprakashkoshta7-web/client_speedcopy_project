@@ -204,6 +204,7 @@ export interface TemplateConfigResponse {
     previewImages: Array<{ url: string; type?: string }>;
   };
   template: TemplateConfig | null;
+  availableTemplatesCount?: number;
 }
 
 // Variant template config — kept for backward compat
@@ -312,13 +313,13 @@ interface CreateCustomizationData {
   templateId?: string;
 }
 
-interface UpdateCustomizationData {
-  canvasJson?: any;
-  previewImage?: string;
-  isFinalized?: boolean;
-  assets?: CustomizationAsset[];
-  [key: string]: any;
-}
+// interface UpdateCustomizationData {
+//   canvasJson?: any;
+//   previewImage?: string;
+//   isFinalized?: boolean;
+//   assets?: CustomizationAsset[];
+//   [key: string]: any;
+// }
 
 /**
  * Design Service - Handles all design & template operations
@@ -724,7 +725,7 @@ class DesignService {
     }
   }
 
-  async getTemplatesByProduct(productId: string, isPremium?: boolean): Promise<DesignTemplate[]> {
+  async getTemplatesByProductLegacy(productId: string, isPremium?: boolean): Promise<DesignTemplate[]> {
     try {
       const response = await this.getTemplates({ productId, isPremium });
       return response.data;
@@ -996,14 +997,23 @@ class DesignService {
 // ─── Supplementary types for new APIs ────────────────────────────────────────
 
 export interface PublishedTemplateSummary {
+  _id?: string;
   id: string;
   name: string;
   slug: string;
   version: number;
   status: 'published' | 'draft' | 'archived';
   thumbnail?: string;
+  previewImage?: string;
   variantId: string;
   isDefault?: boolean;
+  isPremium?: boolean;
+  dimensions?: {
+    width?: number;
+    height?: number;
+    unit?: string;
+  };
+  tags?: string[];
 }
 
 export default new DesignService();

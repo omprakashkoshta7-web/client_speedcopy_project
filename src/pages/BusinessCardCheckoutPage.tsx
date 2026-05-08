@@ -218,6 +218,42 @@ const BusinessCardCheckoutPage: React.FC = () => {
         setLoading(false);
       } else if (paymentMethod === 'wallet') {
         // Handle wallet payment properly
+        const orderPayload = {
+          items: [{
+            productId: 'business_card_custom',
+            productName: 'Custom Business Card',
+            flowType: 'printing' as const,
+            quantity,
+            unitPrice: pricePerCard[paperType],
+            totalPrice: subtotal,
+            printConfig: {
+              paperSize: 'Business Card',
+              paperType,
+              colorOption: 'color',
+              bindingType: 'None',
+              sides: 'Two-sided',
+              copies: quantity,
+              pages: 1,
+            },
+          }],
+          shippingAddress: {
+            fullName: selectedAddress.fullName || selectedAddress.label || 'Customer',
+            phone: selectedAddress.phone || '',
+            line1: selectedAddress.line1 || '',
+            line2: selectedAddress.line2 || '',
+            city: selectedAddress.city || 'Mumbai',
+            state: selectedAddress.state || 'Maharashtra',
+            pincode: selectedAddress.pincode || '400001',
+            country: 'India',
+          },
+          subtotal,
+          discount: 0,
+          deliveryCharge: 0,
+          total,
+          paymentMethod: 'wallet',
+          paymentStatus: 'paid',
+        };
+        
         try {
           // First create the order
           const orderResponse = await orderService.createOrder(orderPayload);

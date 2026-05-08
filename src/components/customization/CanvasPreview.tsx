@@ -2,10 +2,9 @@ import React from 'react';
 
 interface CanvasPreviewProps {
   template: any;
-  slotValues: Record<string, any>;
 }
 
-const CanvasPreview: React.FC<CanvasPreviewProps> = ({ template, slotValues }) => {
+const CanvasPreview: React.FC<CanvasPreviewProps> = ({ template }) => {
   // This is a placeholder. In a real app, use canvas or SVG for rendering.
   return (
     <div className="border w-full h-96 bg-gray-100 flex items-center justify-center relative">

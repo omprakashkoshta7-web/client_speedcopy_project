@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
-import designService, { DesignTemplate } from '../services/design.service';
+import designService, { type PublishedTemplateSummary } from '../services/design.service';
 
 const TemplateGalleryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -11,7 +11,7 @@ const TemplateGalleryPage: React.FC = () => {
   const variantId = searchParams.get('variantId') || '';
   const flow = (searchParams.get('flow') || 'gifting') as 'gifting' | 'business_printing' | 'shopping';
 
-  const [templates, setTemplates] = useState<DesignTemplate[]>([]);
+  const [templates, setTemplates] = useState<PublishedTemplateSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'premium' | 'free'>('all');

@@ -249,7 +249,7 @@ const SimpleFrameEditorPage: React.FC = () => {
         variantId,
       });
       setCustomization(res.data);
-      setCustomizationAssets(res.data.assets || []);
+      setCustomizationAssets([]);
       console.log('✅ Customization session created:', res.data._id);
     } catch (e: any) {
       const msg = e?.response?.data?.message || e?.response?.data?.error || e?.message || 'Failed to create customization session';

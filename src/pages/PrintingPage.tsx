@@ -4,12 +4,6 @@ import Navbar from '../components/Navbar';
 import BackButton from '../components/BackButton';
 import Footer from '../components/Footer';
 import productService from '../services/product.service';
-import { 
-  calculateDiscountInfo, 
-  formatPriceDisplay, 
-  getDealCountdown,
-  getDiscountBadgeClasses 
-} from '../utils/discount.utils';
 
 const PrintTypeModal: React.FC<{ onClose: () => void; printTypes: any[] }> = ({ onClose, printTypes }) => {
   const navigate = useNavigate();

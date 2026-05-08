@@ -2,11 +2,10 @@ import React from 'react';
 
 interface SlotToolbarProps {
   slot: any;
-  value: any;
   onAction: (action: string) => void;
 }
 
-const SlotToolbar: React.FC<SlotToolbarProps> = ({ slot, value, onAction }) => {
+const SlotToolbar: React.FC<SlotToolbarProps> = ({ slot, onAction }) => {
   // Placeholder for crop/zoom/move/rotate actions
   return (
     <div className="flex space-x-2 mb-2">
