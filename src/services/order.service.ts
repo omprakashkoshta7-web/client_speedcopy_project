@@ -1,4 +1,4 @@
-import apiClient from './api.service';
+  import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
 
 // ============================================
@@ -15,6 +15,9 @@ export interface OrderItem {
   productSlug?: string;
   sku?: string;
   thumbnail?: string;
+  designPreview?: string;
+  designJson?: any;
+  customization?: any;
   mrp?: number;
   salePrice?: number;
   badge?: string;
@@ -34,6 +37,8 @@ export interface OrderItem {
   unitPrice: number;
   totalPrice: number;
 }
+
+// Add remaining interfaces and class definition below...
 
 export interface ShippingAddress {
   fullName?: string;
@@ -175,6 +180,17 @@ class OrderService {
     };
   }
 
+  private normalizeLocalCart(value: any) {
+    if (Array.isArray(value)) return { items: value };
+    if (value && typeof value === 'object') {
+      return {
+        ...value,
+        items: Array.isArray(value.items) ? value.items : [],
+      };
+    }
+    return { items: [] };
+  }
+
   // ============================================
   // Cart Methods (Existing)
   // ============================================
@@ -190,7 +206,7 @@ class OrderService {
       
       // Fallback to localStorage
       const localCart = localStorage.getItem('speedcopy_cart');
-      return this.wrapSuccess(localCart ? JSON.parse(localCart) : { items: [] });
+      return this.wrapSuccess(this.normalizeLocalCart(localCart ? JSON.parse(localCart) : null));
     }
   }
 
@@ -206,8 +222,9 @@ class OrderService {
     designId?: string;
     thumbnail?: string;
     designPreview?: string;
-    designJson?: string;
+    designJson?: any;
     designName?: string;
+    customization?: any;
     options?: any;
   }) {
     try {
@@ -220,12 +237,7 @@ class OrderService {
       
       // Fallback to localStorage
       const localCart = localStorage.getItem('speedcopy_cart');
-      const cart = localCart ? JSON.parse(localCart) : { items: [] };
-      
-      // Ensure cart.items exists and is an array
-      if (!cart.items || !Array.isArray(cart.items)) {
-        cart.items = [];
-      }
+      const cart = this.normalizeLocalCart(localCart ? JSON.parse(localCart) : null);
       
       cart.items.push({ ...data, _id: `cart_${Date.now()}` });
       localStorage.setItem('speedcopy_cart', JSON.stringify(cart));
@@ -653,5 +665,3 @@ class OrderService {
 }
 
 export default new OrderService();
-
-

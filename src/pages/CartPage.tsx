@@ -148,7 +148,18 @@ const CartPage: React.FC = () => {
           : productService.getProductsByFlowType('shopping', { limit: 4 }),
       ]);
 
-      const rawItems = cartResponse?.data?.items || cartResponse?.items || [];
+      const apiItems = cartResponse?.data?.items || cartResponse?.items || [];
+      const localCart = JSON.parse(localStorage.getItem('speedcopy_cart') || '{"items":[]}');
+      const localItems = Array.isArray(localCart)
+        ? localCart
+        : Array.isArray(localCart?.items)
+          ? localCart.items
+          : [];
+      const existingIds = new Set(apiItems.map((item: any) => String(item._id || item.item_id || item.id || '')));
+      const rawItems = [
+        ...apiItems,
+        ...localItems.filter((item: any) => !existingIds.has(String(item._id || item.item_id || item.id || ''))),
+      ];
       const filteredItems = flowFilter
         ? rawItems.filter((item: any) => item.flowType === flowFilter)
         : rawItems;
@@ -165,15 +176,43 @@ const CartPage: React.FC = () => {
         return getFileImageCandidates(storedFile).find(isRenderableImageSource) || '';
       };
 
-      const resolveCartImage = async (item: any) => {
-        const directImage =
-          item.designPreview ||
-          item.thumbnail ||
-          item.image ||
-          '';
+      const getDesignJson = (item: any) => {
+        if (!item?.designJson) return {};
+        if (typeof item.designJson === 'string') {
+          try {
+            return JSON.parse(item.designJson);
+          } catch {
+            return {};
+          }
+        }
+        return item.designJson;
+      };
 
-        const resolvedDirectImage = await resolveLocalFileImage(directImage);
-        if (isRenderableImageSource(resolvedDirectImage)) return resolvedDirectImage;
+      const resolveCartImage = async (item: any) => {
+        const designJson = getDesignJson(item);
+        const customizationId =
+          item.customization?.customizationId ||
+          designJson.customizationId ||
+          item.designId ||
+          '';
+        const cachedPreviews = JSON.parse(localStorage.getItem('speedcopy_customization_previews') || '{}');
+
+        const imageCandidates = [
+          customizationId ? cachedPreviews[customizationId] : '',
+          designJson.livePreview,
+          item.customization?.renderedPreviewUrl,
+          designJson.renderedPreviewUrl,
+          item.designPreview,
+          item.thumbnail,
+          item.image,
+          item.customization?.printReadyAssetUrl,
+          designJson.printReadyAssetUrl,
+        ].filter(Boolean);
+
+        for (const imageCandidate of imageCandidates) {
+          const resolvedDirectImage = await resolveLocalFileImage(String(imageCandidate));
+          if (isRenderableImageSource(resolvedDirectImage)) return resolvedDirectImage;
+        }
 
         if (item.flowType === 'printing' && item.printConfigId) {
           try {
@@ -217,7 +256,7 @@ const CartPage: React.FC = () => {
             name: item.productName || item.name || 'Product',
             image: await resolveCartImage(item),
             designPreview: item.designPreview || '',
-            designName: item.designName || '',
+            designName: item.designName || item.customization?.customizationId || '',
             qty: quantity,
             price: unitPrice,
             oldPrice: mrp > unitPrice ? mrp : undefined,

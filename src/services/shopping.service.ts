@@ -1,5 +1,6 @@
 import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
+import { normalizeImageList, normalizeImageUrl } from '../utils/image.utils';
 
 // ============================================================================
 // TYPESCRIPT INTERFACES - Matching Backend Models Exactly
@@ -47,6 +48,9 @@ export interface ShoppingProductCard {
   _id: string;
   name: string;
   slug: string;
+  images?: string[];
+  image?: string;
+  imageUrl?: string;
   thumbnail: string;
   mrp: number;
   sale_price: number;
@@ -162,6 +166,48 @@ interface ApiResponse<T> {
 // ============================================================================
 
 class ShoppingService {
+  private normalizeCategory<T extends { image?: string }>(category: T | null): T | null {
+    return category ? { ...category, image: normalizeImageUrl(category.image) } : category;
+  }
+
+  private normalizeProduct<T extends { images?: string[]; thumbnail?: string; image?: string; imageUrl?: string; category?: ShoppingCategory | null }>(product: T): T {
+    return {
+      ...product,
+      images: Array.isArray(product.images) ? normalizeImageList(product.images) : product.images,
+      thumbnail: normalizeImageUrl(product.thumbnail),
+      image: normalizeImageUrl(product.image),
+      imageUrl: normalizeImageUrl(product.imageUrl),
+      category: this.normalizeCategory(product.category || null),
+    };
+  }
+
+  private normalizeProductsResponse(response: ApiResponse<ShoppingProductsResponse>): ApiResponse<ShoppingProductsResponse> {
+    return {
+      ...response,
+      data: {
+        ...response.data,
+        products: (response.data?.products || []).map((product) => this.normalizeProduct(product)),
+      },
+    };
+  }
+
+  private normalizeHomeResponse(response: ApiResponse<ShoppingHomeData>): ApiResponse<ShoppingHomeData> {
+    return {
+      ...response,
+      data: {
+        ...response.data,
+        banners: (response.data?.banners || []).map((banner) => ({
+          ...banner,
+          image: normalizeImageUrl(banner.image),
+        })),
+        categories: (response.data?.categories || []).map((category) => this.normalizeCategory(category)!),
+        deal_of_day: response.data?.deal_of_day ? this.normalizeProduct(response.data.deal_of_day) : null,
+        trending_products: (response.data?.trending_products || []).map((product) => this.normalizeProduct(product)),
+        featured_products: (response.data?.featured_products || []).map((product) => this.normalizeProduct(product)),
+      },
+    };
+  }
+
   // ========================================
   // 1. GET HOME DATA
   // ========================================
@@ -173,10 +219,12 @@ class ShoppingService {
       );
       console.log('✅ [Shopping Service] Home data fetched:', response.data);
       
+      const normalized = this.normalizeHomeResponse(response.data);
+
       // Cache home data
-      localStorage.setItem('shopping_home_data', JSON.stringify(response.data));
+      localStorage.setItem('shopping_home_data', JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Shopping Service] Failed to fetch home data:', error);
       
@@ -202,10 +250,15 @@ class ShoppingService {
       );
       console.log('✅ [Shopping Service] Categories fetched:', response.data);
       
+      const normalized = {
+        ...response.data,
+        data: (response.data?.data || []).map((category) => this.normalizeCategory(category)!),
+      };
+
       // Cache categories
-      localStorage.setItem('shopping_categories', JSON.stringify(response.data));
+      localStorage.setItem('shopping_categories', JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Shopping Service] Failed to fetch categories:', error);
       
@@ -231,7 +284,9 @@ class ShoppingService {
         { params: query }
       );
       console.log('✅ [Shopping Service] Products listed:', response.data);
-      return response.data;
+      const normalized = this.normalizeProductsResponse(response.data);
+      localStorage.setItem(`shopping_products_${JSON.stringify(query)}`, JSON.stringify(normalized));
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Shopping Service] Failed to list products:', error);
       
@@ -258,10 +313,15 @@ class ShoppingService {
       );
       console.log('✅ [Shopping Service] Product fetched:', response.data);
       
+      const normalized = {
+        ...response.data,
+        data: this.normalizeProduct(response.data.data),
+      };
+
       // Cache product details
-      localStorage.setItem(`shopping_product_${slugOrId}`, JSON.stringify(response.data));
+      localStorage.setItem(`shopping_product_${slugOrId}`, JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Shopping Service] Failed to fetch product:', error);
       
@@ -292,7 +352,7 @@ class ShoppingService {
         { params: query }
       );
       console.log('✅ [Shopping Service] Search results:', response.data);
-      return response.data;
+      return this.normalizeProductsResponse(response.data);
     } catch (error: any) {
       console.error('❌ [Shopping Service] Failed to search products:', error);
       
@@ -319,12 +379,17 @@ class ShoppingService {
       );
       console.log('✅ [Shopping Service] Deal of the day fetched:', response.data);
       
+      const normalized = {
+        ...response.data,
+        data: response.data.data ? this.normalizeProduct(response.data.data) : null,
+      };
+
       // Cache deal
-      if (response.data.data) {
-        localStorage.setItem('shopping_deal_of_day', JSON.stringify(response.data));
+      if (normalized.data) {
+        localStorage.setItem('shopping_deal_of_day', JSON.stringify(normalized));
       }
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Shopping Service] Failed to fetch deal of the day:', error);
       
@@ -354,10 +419,15 @@ class ShoppingService {
       );
       console.log('✅ [Shopping Service] Trending products fetched:', response.data);
       
+      const normalized = {
+        ...response.data,
+        data: (response.data?.data || []).map((product) => this.normalizeProduct(product)),
+      };
+
       // Cache trending products
-      localStorage.setItem('shopping_trending_products', JSON.stringify(response.data));
+      localStorage.setItem('shopping_trending_products', JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Shopping Service] Failed to fetch trending products:', error);
       

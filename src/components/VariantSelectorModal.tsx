@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import productService, { type ProductVariant } from '../services/product.service';
 import designService from '../services/design.service';
+import { resolveThumbnail } from '../utils/image.utils';
 
 interface Props {
   productId: string;
@@ -37,11 +38,11 @@ const VariantSelectorModal: React.FC<Props> = ({ productId, productName, flowTyp
   };
 
   const getVariantPrice = (v: ProductVariant) => {
-    return v.additional_price ?? 0;
+    return v.additional_price ?? v.pricing?.salePrice ?? v.price ?? 0;
   };
 
   const getVariantMrp = (v: ProductVariant) => {
-    return v.additional_price ?? 0;
+    return v.pricing?.mrp ?? v.additional_price ?? v.price ?? 0;
   };
 
   const getVariantSpecs = (v: ProductVariant): [string, string][] => {
@@ -52,8 +53,8 @@ const VariantSelectorModal: React.FC<Props> = ({ productId, productName, flowTyp
     return Object.entries(specs).filter(([, val]) => val);
   };
 
-  const getVariantThumb = (_v: ProductVariant): string => {
-    return '';
+  const getVariantThumb = (v: ProductVariant): string => {
+    return resolveThumbnail(v.images || v.previewImages, v.thumbnail, v.imageUrl, v.image);
   };
 
   const getVariantName = (v: ProductVariant): string => {
@@ -61,7 +62,7 @@ const VariantSelectorModal: React.FC<Props> = ({ productId, productName, flowTyp
     if (v.size_label || v.size) parts.push(v.size_label || v.size);
     if (v.paper_type) parts.push(v.paper_type);
     if (v.cover_color_name) parts.push(v.cover_color_name);
-    return parts.join(' - ') || 'Variant';
+    return parts.join(' - ') || v.name || 'Variant';
   };
 
   const handleContinue = async () => {

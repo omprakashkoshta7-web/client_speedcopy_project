@@ -1,5 +1,6 @@
 import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
+import { normalizeImageList, normalizeImageUrl } from '../utils/image.utils';
 
 // ============================================================================
 // TYPESCRIPT INTERFACES - Matching Backend Models Exactly
@@ -70,6 +71,9 @@ export interface GiftingProductCard {
   _id: string;
   name: string;
   slug: string;
+  images?: string[];
+  image?: string;
+  imageUrl?: string;
   thumbnail: string;
   mrp: number;
   sale_price: number;
@@ -181,6 +185,48 @@ interface ApiResponse<T> {
 // ============================================================================
 
 class GiftingService {
+  private normalizeCategory<T extends { image?: string }>(category: T | null): T | null {
+    return category ? { ...category, image: normalizeImageUrl(category.image) } : category;
+  }
+
+  private normalizeProduct<T extends { images?: string[]; thumbnail?: string; image?: string; imageUrl?: string; category?: GiftingCategory | null }>(product: T): T {
+    return {
+      ...product,
+      images: Array.isArray(product.images) ? normalizeImageList(product.images) : product.images,
+      thumbnail: normalizeImageUrl(product.thumbnail),
+      image: normalizeImageUrl(product.image),
+      imageUrl: normalizeImageUrl(product.imageUrl),
+      category: this.normalizeCategory(product.category || null),
+    };
+  }
+
+  private normalizeProductsResponse(response: ApiResponse<GiftingProductsResponse>): ApiResponse<GiftingProductsResponse> {
+    return {
+      ...response,
+      data: {
+        ...response.data,
+        products: (response.data?.products || []).map((product) => this.normalizeProduct(product)),
+      },
+    };
+  }
+
+  private normalizeHomeResponse(response: ApiResponse<GiftingHomeData>): ApiResponse<GiftingHomeData> {
+    return {
+      ...response,
+      data: {
+        ...response.data,
+        banners: (response.data?.banners || []).map((banner) => ({
+          ...banner,
+          image: normalizeImageUrl(banner.image),
+        })),
+        categories: (response.data?.categories || []).map((category) => this.normalizeCategory(category)!),
+        featured_products: (response.data?.featured_products || []).map((product) => this.normalizeProduct(product)),
+        customizable_products: (response.data?.customizable_products || []).map((product) => this.normalizeProduct(product)),
+        premium_designs: (response.data?.premium_designs || []).map((product) => this.normalizeProduct(product)),
+      },
+    };
+  }
+
   // ========================================
   // 1. GET HOME DATA
   // ========================================
@@ -191,7 +237,9 @@ class GiftingService {
         API_CONFIG.ENDPOINTS.PRODUCTS.GIFTING.HOME
       );
       console.log('✅ [Gifting Service] Home data fetched:', response.data);
-      return response.data;
+      const normalized = this.normalizeHomeResponse(response.data);
+      localStorage.setItem('gifting_home_data', JSON.stringify(normalized));
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Gifting Service] Failed to fetch home data:', error);
       
@@ -217,10 +265,15 @@ class GiftingService {
       );
       console.log('✅ [Gifting Service] Categories fetched:', response.data);
       
+      const normalized = {
+        ...response.data,
+        data: (response.data?.data || []).map((category) => this.normalizeCategory(category)!),
+      };
+
       // Cache categories
-      localStorage.setItem('gifting_categories', JSON.stringify(response.data));
+      localStorage.setItem('gifting_categories', JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Gifting Service] Failed to fetch categories:', error);
       
@@ -246,7 +299,9 @@ class GiftingService {
         { params: query }
       );
       console.log('✅ [Gifting Service] Products listed:', response.data);
-      return response.data;
+      const normalized = this.normalizeProductsResponse(response.data);
+      localStorage.setItem(`gifting_products_${JSON.stringify(query)}`, JSON.stringify(normalized));
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Gifting Service] Failed to list products:', error);
       
@@ -278,7 +333,7 @@ class GiftingService {
         { params: query }
       );
       console.log('✅ [Gifting Service] Search results:', response.data);
-      return response.data;
+      return this.normalizeProductsResponse(response.data);
     } catch (error: any) {
       console.error('❌ [Gifting Service] Failed to search products:', error);
       
@@ -305,10 +360,15 @@ class GiftingService {
       );
       console.log('✅ [Gifting Service] Product fetched:', response.data);
       
+      const normalized = {
+        ...response.data,
+        data: this.normalizeProduct(response.data.data),
+      };
+
       // Cache product details
-      localStorage.setItem(`gifting_product_${identifier}`, JSON.stringify(response.data));
+      localStorage.setItem(`gifting_product_${identifier}`, JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Gifting Service] Failed to fetch product:', error);
       

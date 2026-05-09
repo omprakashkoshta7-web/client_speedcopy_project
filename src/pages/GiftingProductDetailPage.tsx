@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../hooks/useWishlist';
 import productService from '../services/product.service';
 import orderService from '../services/order.service';
+import { getAlternateImageUrl, getPlaceholderImage, resolveImageUrl } from '../utils/image.utils';
 
 type ProductVariant = {
   id?: string;
@@ -45,6 +46,7 @@ type ProductRecord = {
   images?: string[];
   thumbnail?: string;
   image?: string;
+  imageUrl?: string;
   category?: ProductCategory | string;
   subcategory?: { name?: string } | string;
   basePrice?: number;
@@ -103,14 +105,27 @@ const GiftingProductDetailPage: React.FC = () => {
 
   const normalizedImages = useMemo(() => {
     const vals = [
-      ...(Array.isArray(product?.images) ? product!.images : []),
+      product?.imageUrl,
       product?.thumbnail,
       product?.image,
+      ...(Array.isArray(product?.images) ? product!.images : []),
     ].filter(Boolean) as string[];
-    return vals.length ? Array.from(new Set(vals)) : [
+    const resolved = Array.from(new Set(vals.map((value) => resolveImageUrl(value)).filter(Boolean)));
+    return resolved.length ? resolved : [
       'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=900&q=80',
     ];
   }, [product]);
+
+  const handleProductImageError = (source: string) => (event: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = event.currentTarget;
+    const fallback = getAlternateImageUrl(source, img.src);
+    if (fallback && !img.dataset.fallbackTried) {
+      img.dataset.fallbackTried = '1';
+      img.src = fallback;
+      return;
+    }
+    img.src = getPlaceholderImage();
+  };
 
   const variants = useMemo(() => (Array.isArray(product?.variants) ? product!.variants : []), [product]);
   const selectedVariant = variants[selectedVariantIndex] || null;
@@ -251,6 +266,7 @@ const GiftingProductDetailPage: React.FC = () => {
                 src={normalizedImages[Math.min(activeImg, normalizedImages.length - 1)]}
                 alt={productName}
                 className="w-full h-full object-contain p-6"
+                onError={handleProductImageError(normalizedImages[Math.min(activeImg, normalizedImages.length - 1)])}
               />
             </div>
 
@@ -268,7 +284,7 @@ const GiftingProductDetailPage: React.FC = () => {
                       border: activeImg === i ? '2px solid #111111' : '1.5px solid #e5e7eb',
                     }}
                   >
-                    <img src={img} alt={`${productName} ${i + 1}`} className="w-full h-full object-cover" />
+                    <img src={img} alt={`${productName} ${i + 1}`} className="w-full h-full object-cover" onError={handleProductImageError(img)} />
                   </button>
                 ))}
               </div>

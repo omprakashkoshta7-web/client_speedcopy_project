@@ -11,6 +11,7 @@ import {
   getDealCountdown,
   getDiscountBadgeClasses 
 } from '../utils/discount.utils';
+import { getAlternateImageUrl, getPlaceholderImage, resolveThumbnail } from '../utils/image.utils';
 
 const ProductListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -170,7 +171,19 @@ const ProductListPage: React.FC = () => {
   ).filter((value, index, array) => value >= 1 && value <= totalPages && array.indexOf(value) === index);
 
   const getProductImage = (product: any) =>
-    product.images?.[0] || product.thumbnail || product.image || 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=400&q=80';
+    resolveThumbnail(product.images, product.thumbnail, product.image, product.imageUrl) || getPlaceholderImage();
+
+  const handleProductImageError = (product: any) => (event: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = event.currentTarget;
+    const source = getProductImage(product);
+    const fallback = getAlternateImageUrl(source, img.src);
+    if (fallback && !img.dataset.fallbackTried) {
+      img.dataset.fallbackTried = '1';
+      img.src = fallback;
+      return;
+    }
+    img.src = getPlaceholderImage();
+  };
 
   const buildProductRoute = (productId: string) => {
     if (isShoppingFlow) return `/product/${productId}?flow=shopping`;
@@ -315,7 +328,7 @@ const ProductListPage: React.FC = () => {
                           </button>
                         )}
                         <div className="rounded-t-xl overflow-hidden h-36 flex items-center justify-center" style={{ backgroundColor: '#f8fafc' }}>
-                          <img src={getProductImage(product)} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                          <img src={getProductImage(product)} alt="" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" onError={handleProductImageError(product)} />
                         </div>
                       </div>
 
@@ -409,7 +422,7 @@ const ProductListPage: React.FC = () => {
                         </button>
                       )}
                       <div className="rounded-2xl overflow-hidden h-40 flex items-center justify-center" style={{ backgroundColor: isShoppingFlow ? '#f8fafc' : '#f9fafb' }}>
-                        <img src={getProductImage(product)} alt={product.name} className="w-full h-full object-cover" />
+                        <img src={getProductImage(product)} alt="" className="w-full h-full object-cover" onError={handleProductImageError(product)} />
                       </div>
                     </div>
 
@@ -893,7 +906,7 @@ const ProductListPage: React.FC = () => {
                     style={{ boxShadow: '0 1px 6px rgba(0,0,0,0.06)' }}>
                     {/* Image */}
                     <div className="relative" style={{ height: '180px', backgroundColor: '#f0f0f0' }}>
-                      <img src={p.images?.[0] || p.thumbnail || p.image || 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=400&q=80'} alt={p.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                      <img src={getProductImage(p)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" onError={handleProductImageError(p)} />
                       {p.badge && (
                         <div className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-white text-xs font-bold"
                           style={{ 
@@ -1052,7 +1065,7 @@ const ProductListPage: React.FC = () => {
                     style={{ boxShadow: '0 1px 6px rgba(0,0,0,0.06)' }}>
                     {/* Image */}
                     <div className="relative" style={{ height: '180px', backgroundColor: '#f0f0f0' }}>
-                      <img src={p.images?.[0] || p.thumbnail || p.image || 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=400&q=80'} alt={p.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                      <img src={getProductImage(p)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" onError={handleProductImageError(p)} />
                       {p.badge && (
                         <div className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-white text-xs font-bold"
                           style={{ backgroundColor: '#111' }}>

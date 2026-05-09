@@ -11,6 +11,7 @@ import {
   getDealCountdown,
   getDiscountBadgeClasses 
 } from '../utils/discount.utils';
+import { resolveThumbnail } from '../utils/image.utils';
 
 const features = [
   {
@@ -391,7 +392,7 @@ const ShoppingPage: React.FC = () => {
               ))
             ) : (
               trendingProducts.map((p: any) => {
-                const imageUrl = p.images?.[0] || p.image || p.thumbnail || p.imageUrl;
+                const imageUrl = resolveThumbnail(p.images, p.thumbnail, p.image, p.imageUrl);
                 const discountInfo = calculateDiscountInfo(p);
                 const priceDisplay = formatPriceDisplay(discountInfo);
                 const dealCountdown = getDealCountdown(p);

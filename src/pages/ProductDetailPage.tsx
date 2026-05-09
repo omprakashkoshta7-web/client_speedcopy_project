@@ -6,9 +6,12 @@ import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../hooks/useWishlist';
 import productService from '../services/product.service';
 import orderService from '../services/order.service';
+import designService from '../services/design.service';
 import BusinessCardCustomizer, { type BusinessCardCustomization } from '../components/BusinessCardCustomizer';
 import ProductFramesSelector from '../components/ProductFramesSelector';
 import type { Frame } from '../services/design.service';
+import type { PublishedTemplateSummary } from '../services/design.service';
+import { normalizeImageList } from '../utils/image.utils';
 
 type ProductVariant = {
   id?: string;
@@ -128,11 +131,12 @@ const ProductDetailPage: React.FC = () => {
 
   const normalizedImages = useMemo(() => {
     const vals = [
-      ...(Array.isArray(product?.images) ? product!.images : []),
+      product?.imageUrl,
       product?.thumbnail,
       product?.image,
+      ...(Array.isArray(product?.images) ? product!.images : []),
     ].filter(Boolean) as string[];
-    return vals.length ? Array.from(new Set(vals)) : [
+    return vals.length ? normalizeImageList(vals) : [
       'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=900&q=80',
     ];
   }, [product]);
@@ -448,20 +452,37 @@ const ProductDetailPage: React.FC = () => {
 
           {/* RIGHT — product info */}
           <div className="pt-2">
-            {/* Customize Now Button */}
-            <button
-              className="mb-4 px-6 py-2.5 rounded-full text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition"
-              onClick={() => {
-                // Navigate to CustomizationEditorPage with productId and selectedVariantId
-                const productId = product?._id || product?.id || id;
-                const variantId = selectedVariant?.id || selectedVariantIndex;
-                let url = `/customization-editor?productId=${productId}`;
-                if (variantId) url += `&variantId=${variantId}`;
-                navigate(url);
-              }}
-            >
-              Customize Now
-            </button>
+           {/* Customize Now Button */}
+             <button
+               className="mb-4 px-6 py-2.5 rounded-full text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition"
+               onClick={async () => {
+                 // Navigate to CustomizationEditorPage with productId and selectedVariantId
+                 const productId = product?._id || product?.id || id;
+                 const variantId = selectedVariant?.id || selectedVariantIndex;
+                 
+                 // Check if multiple templates are available for this variant
+                 if (variantId) {
+                   try {
+                     const templatesRes = await designService.getTemplatesByVariant(variantId as string);
+                     if (templatesRes.success && templatesRes.data?.templates && templatesRes.data.templates.length > 1) {
+                       // Multiple templates available - show template gallery
+                       navigate(`/template-gallery?productId=${productId}&variantId=${variantId}&flow=${flowType}`);
+                       return;
+                     }
+                   } catch (error) {
+                     console.warn('Failed to check template count:', error);
+                     // Continue with normal flow if API fails
+                   }
+                 }
+                 
+                 // Single template or fallback - go directly to editor
+                 let url = `/customization-editor?productId=${productId}`;
+                 if (variantId) url += `&variantId=${variantId}`;
+                 navigate(url);
+               }}
+             >
+               Customize Now
+             </button>
             {/* Name, Wishlist and Share Buttons */}
             <div className="flex items-start justify-between gap-3 mb-3">
               <h1 className="font-semibold text-gray-900 leading-tight flex-1" style={{ fontSize: '28px' }}>

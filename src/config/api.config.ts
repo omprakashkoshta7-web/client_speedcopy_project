@@ -191,6 +191,12 @@ export const API_CONFIG = {
       CUSTOMIZATION_SLOT: (id: string, slotId: string) => `/api/designs/customizations/${id}/slots/${slotId}`,
       CUSTOMIZATION_RENDER: (id: string) => `/api/designs/customizations/${id}/render-preview`,
       CUSTOMIZATION_FINALIZE: (id: string) => `/api/designs/customizations/${id}/finalize`,
+      // Admin Template Lifecycle APIs
+      ADMIN_TEMPLATE: (id: string) => `/api/designs/admin/template-definitions/${id}`,
+      ADMIN_TEMPLATE_VALIDATION: (id: string) => `/api/designs/admin/template-definitions/${id}/validation`,
+      ADMIN_TEMPLATE_DUPLICATE: (id: string) => `/api/designs/admin/template-definitions/${id}/duplicate`,
+      ADMIN_TEMPLATE_UNPUBLISH: (id: string) => `/api/designs/admin/template-definitions/${id}/unpublish`,
+      ADMIN_TEMPLATE_STATUS: (id: string) => `/api/designs/admin/template-definitions/${id}/status`,
     },
   },
 } as const;

@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import productService from '../services/product.service';
 import orderService from '../services/order.service';
+import { normalizeImageList } from '../utils/image.utils';
 
 type ProductVariant = {
   id?: string;
@@ -21,6 +22,8 @@ type ProductRecord = {
   description?: string;
   images?: string[];
   thumbnail?: string;
+  image?: string;
+  imageUrl?: string;
   basePrice?: number;
   discountedPrice?: number;
   mrp?: number;
@@ -73,11 +76,13 @@ const ProductDetailPageNew: React.FC = () => {
   };
 
   const normalizedImages = [
-    ...(Array.isArray(product?.images) ? product!.images : []),
+    product?.imageUrl,
     product?.thumbnail,
+    product?.image,
+    ...(Array.isArray(product?.images) ? product!.images : []),
   ].filter(Boolean) as string[];
 
-  const images = normalizedImages.length ? normalizedImages : [
+  const images = normalizedImages.length ? normalizeImageList(normalizedImages) : [
     'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=900&q=80',
   ];
 

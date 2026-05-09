@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import designService, { type PublishedTemplateSummary } from '../services/design.service';
+import { normalizeImageUrl, getPlaceholderImage } from '../utils/image.utils';
 
 const TemplateGalleryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -174,9 +175,9 @@ const TemplateGalleryPage: React.FC = () => {
                 >
                   {/* Preview Image */}
                   <div className="relative overflow-hidden" style={{ height: '160px', backgroundColor: '#f9fafb' }}>
-                    {t.previewImage ? (
+                    {t.previewImage || t.thumbnail ? (
                       <img
-                        src={t.previewImage}
+                        src={normalizeImageUrl(t.previewImage || t.thumbnail)}
                         alt={t.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                       />

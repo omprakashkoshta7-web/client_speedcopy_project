@@ -1,13 +1,16 @@
 ﻿import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import html2canvas from 'html2canvas';
 import designService, {
   type TemplateConfig,
   type TemplateConfigResponse,
   type Customization,
 } from '../services/design.service';
+import productService from '../services/product.service';
 import orderService from '../services/order.service';
 import { useAuth } from '../context/AuthContext';
 import LoginModal from '../components/LoginModal';
+import { getAlternateImageUrl, getPlaceholderImage, resolveImageUrl, resolveThumbnail } from '../utils/image.utils';
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 import EditorSidebar from '../components/customization/EditorSidebar';
@@ -17,7 +20,7 @@ import EditorTopBar from '../components/customization/EditorTopBar';
 // ─── Types ───────────────────────────────────────────────────────────────────
 export interface SlotState {
   slotId: string;
-  type: 'image' | 'text';
+  type: 'image' | 'text' | 'graphic';
   // image
   file?: File;
   previewUrl?: string;
@@ -39,11 +42,19 @@ export interface SlotState {
     color: string;
     alignment: 'left' | 'center' | 'right';
   };
+  // graphic (stickers/shapes)
+  graphic?: {
+    type: 'emoji' | 'shape';
+    value: string;
+    color?: string;
+    size?: number;
+  };
   // upload state
   uploading?: boolean;
   uploadProgress?: number;
   uploadError?: string;
   saved?: boolean; // slot synced to backend
+  visible?: boolean; // layer visibility
 }
 
 // ─── Page ────────────────────────────────────────────────────────────────────
@@ -67,46 +78,74 @@ const CustomizationEditorPage: React.FC = () => {
   const [saving, setSaving]                 = useState(false);
   const [finalizing, setFinalizing]         = useState(false);
   const [previewUrl, setPreviewUrl]         = useState('');
+  const [productImage, setProductImage]     = useState('');
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [addedToCart, setAddedToCart]       = useState(false);
   const [cartError, setCartError]           = useState('');
 
-  // ── 1. Load template config ────────────────────────────────────────────────
-  useEffect(() => {
-    if (!variantId) {
-      setError('Variant ID missing. Please go back and select a variant.');
-      setLoading(false);
-      return;
-    }
-    void loadConfig();
-  }, [variantId]); // eslint-disable-line
+   // ── 1. Load template config ────────────────────────────────────────────────
+   useEffect(() => {
+     if (!variantId) {
+       setError('Variant ID missing. Please go back and select a variant.');
+       setLoading(false);
+       return;
+     }
+     void loadConfig();
+   }, [variantId, productId, flow]); // eslint-disable-line
 
-  const loadConfig = async () => {
+   const loadConfig = async () => {
+     try {
+       setLoading(true);
+       setError('');
+       const res = await designService.getTemplateConfig(variantId);
+       if (!res.success || !res.data?.template) {
+         // No template → redirect to simple frame editor
+         navigate(`/simple-frame-editor?productId=${productId}&variantId=${variantId}&flow=${flow}`, { replace: true });
+         return;
+       }
+
+       // If multiple templates exist and no templateId specified in URL, show template picker
+       const availableCount = res.data.availableTemplatesCount ?? 1;
+       if (availableCount > 1 && !templateId) {
+         navigate(`/template-gallery?productId=${productId}&variantId=${variantId}&flow=${flow}`, { replace: true });
+         return;
+       }
+
+       const resolvedProductImage = await loadProductImage();
+       setProductImage(resolvedProductImage);
+       setTemplateConfig(res.data);
+       // Init slot states from template slots
+       const initial: Record<string, SlotState> = {};
+       for (const slot of res.data.template.slots) {
+         initial[slot.slotId] = buildDefaultSlotState(slot);
+       }
+       setSlotStates(initial);
+       // Auto-select first slot
+       if (res.data.template.slots.length > 0) {
+         setActiveSlotId(res.data.template.slots[0].slotId);
+       }
+     } catch {
+       setError('Failed to load template. Please try again.');
+     } finally {
+       setLoading(false);
+     }
+   };
+
+  const loadProductImage = async (): Promise<string> => {
+    if (!productId) return '';
     try {
-      setLoading(true);
-      setError('');
-      const res = await designService.getTemplateConfig(variantId);
-      if (!res.success || !res.data?.template) {
-        // No template → redirect to simple frame editor
-        navigate(`/simple-frame-editor?productId=${productId}&variantId=${variantId}&flow=${flow}`, { replace: true });
-        return;
-      }
-      setTemplateConfig(res.data);
-      // Init slot states from template slots
-      const initial: Record<string, SlotState> = {};
-      for (const slot of res.data.template.slots) {
-        initial[slot.slotId] = buildDefaultSlotState(slot);
-      }
-      setSlotStates(initial);
-      // Auto-select first slot
-      if (res.data.template.slots.length > 0) {
-        setActiveSlotId(res.data.template.slots[0].slotId);
-      }
-    } catch {
-      setError('Failed to load template. Please try again.');
-    } finally {
-      setLoading(false);
+      const response =
+        flow === 'shopping'
+          ? await productService.getShoppingProductById(productId)
+          : flow === 'gifting'
+            ? await productService.getGiftingProductById(productId)
+            : await productService.getProductById(productId);
+      const product = (response as any)?.data || response;
+      return resolveThumbnail(product?.images, product?.thumbnail, product?.image, product?.imageUrl);
+    } catch (err) {
+      console.warn('Could not load product image for customization mockup:', err);
+      return '';
     }
   };
 
@@ -132,7 +171,7 @@ const CustomizationEditorPage: React.FC = () => {
   // ── 2. Create customization session (lazy — on first real edit) ────────────
   const ensureSession = useCallback(async (): Promise<Customization | null> => {
     if (customization) return customization;
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !localStorage.getItem('auth_token')) {
       setShowLoginModal(true);
       return null;
     }
@@ -143,8 +182,28 @@ const CustomizationEditorPage: React.FC = () => {
       });
       setCustomization(res.data);
       return res.data;
-    } catch {
-      setError('Could not start customization session. Please login and try again.');
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        const message = String(err?.response?.data?.message || '').toLowerCase();
+        const tokenLooksInvalid =
+          message.includes('invalid') ||
+          message.includes('expired') ||
+          message.includes('jwt') ||
+          message.includes('no token');
+
+        if (tokenLooksInvalid || !localStorage.getItem('auth_token')) {
+          localStorage.removeItem('auth_token');
+          localStorage.removeItem('user');
+          window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+          setShowLoginModal(true);
+          setError('Please login again to continue customization.');
+          return null;
+        }
+
+        setError('Could not start customization session for this account. Please try again.');
+        return null;
+      }
+      setError('Could not start customization session. Please try again.');
       return null;
     }
   }, [customization, isAuthenticated, variantId, templateId]);
@@ -164,6 +223,9 @@ const CustomizationEditorPage: React.FC = () => {
         saved: false,
       },
     }));
+    
+    // Auto-select this slot after upload starts
+    setActiveSlotId(slotId);
 
     const session = await ensureSession();
     if (!session) return;
@@ -227,20 +289,34 @@ const CustomizationEditorPage: React.FC = () => {
       [slotId]: { ...prev[slotId], transform, saved: false },
     }));
 
+    if (slotId.startsWith('free_text_')) {
+      setSlotStates(prev => ({ ...prev, [slotId]: { ...prev[slotId], saved: true } }));
+      return;
+    }
+
     const session = await ensureSession();
     if (!session) return;
     const st = slotStates[slotId];
-    if (!st?.uploadedAsset) return;
+    if (!st) return;
 
     try {
-      await designService.updateCustomizationSlot(session._id, slotId, {
-        type: 'image',
-        asset: {
-          assetId: st.uploadedAsset.assetId,
-          originalUrl: st.uploadedAsset.originalUrl,
-        },
-        transform,
-      });
+      if (st.type === 'text') {
+        await designService.updateCustomizationSlot(session._id, slotId, {
+          type: 'text',
+          text: st.text,
+          transform,
+        });
+      } else {
+        if (!st.uploadedAsset) return;
+        await designService.updateCustomizationSlot(session._id, slotId, {
+          type: 'image',
+          asset: {
+            assetId: st.uploadedAsset.assetId,
+            originalUrl: st.uploadedAsset.originalUrl,
+          },
+          transform,
+        });
+      }
       setSlotStates(prev => ({ ...prev, [slotId]: { ...prev[slotId], saved: true } }));
     } catch { /* silent — user can retry via save */ }
   }, [ensureSession, slotStates]);
@@ -255,6 +331,11 @@ const CustomizationEditorPage: React.FC = () => {
       [slotId]: { ...prev[slotId], text, saved: false },
     }));
 
+    if (slotId.startsWith('free_text_')) {
+      setSlotStates(prev => ({ ...prev, [slotId]: { ...prev[slotId], saved: true } }));
+      return;
+    }
+
     const session = await ensureSession();
     if (!session) return;
 
@@ -267,6 +348,43 @@ const CustomizationEditorPage: React.FC = () => {
     } catch { /* silent */ }
   }, [ensureSession]);
 
+  const handleAddText = useCallback(() => {
+    const template = templateConfig?.template;
+    const canvas = template?.canvas || { width: 600, height: 600 };
+    const slotId = `free_text_${Date.now()}`;
+
+    setSlotStates(prev => ({
+      ...prev,
+      [slotId]: {
+        slotId,
+        type: 'text',
+        text: {
+          value: 'Your text',
+          fontFamily: 'Roboto',
+          fontSize: Math.max(18, Math.round((canvas.width || 600) * 0.055)),
+          fontWeight: '700',
+          color: '#111111',
+          alignment: 'center',
+        },
+        transform: { x: 0, y: 0, scale: 1, rotation: 0, zoom: 1 },
+        saved: true,
+      },
+    }));
+    setActiveSlotId(slotId);
+  }, [templateConfig]);
+
+  const handleDeleteText = useCallback((slotId: string) => {
+    if (!slotId.startsWith('free_text_')) return;
+
+    setSlotStates(prev => {
+      const next = { ...prev };
+      delete next[slotId];
+      return next;
+    });
+
+    setActiveSlotId(prev => (prev === slotId ? null : prev));
+  }, []);
+
   // ── 6. Render preview ──────────────────────────────────────────────────────
   const handleRenderPreview = async () => {
     const session = await ensureSession();
@@ -274,10 +392,12 @@ const CustomizationEditorPage: React.FC = () => {
     setSaving(true);
     try {
       const res = await designService.renderCustomizationPreview(session._id);
-      const url = res.data?.renderedPreview?.url ?? '';
-      setPreviewUrl(url);
+      const url = resolveImageUrl(res.data?.renderedPreview?.url ?? '');
+      const livePreview = await captureLivePreview();
+      const preview = livePreview || url;
+      setPreviewUrl(preview);
       setCustomization(res.data);
-      if (url) setShowPreviewModal(true);
+      if (preview) setShowPreviewModal(true);
     } catch {
       setError('Preview generation failed. Please try again.');
     } finally {
@@ -285,7 +405,109 @@ const CustomizationEditorPage: React.FC = () => {
     }
   };
 
-  // ── 7. Finalize + Add to Cart ──────────────────────────────────────────────
+  const captureLivePreview = async () => {
+    const el = document.querySelector('[data-customization-preview="true"]') as HTMLElement | null;
+    if (!el) return '';
+    try {
+      const canvas = await html2canvas(el, {
+        backgroundColor: null,
+        scale: Math.min(2, window.devicePixelRatio || 1),
+        useCORS: true,
+        allowTaint: true,
+      });
+      return canvas.toDataURL('image/png');
+    } catch (err) {
+      console.warn('Could not capture live preview:', err);
+      return '';
+    }
+  };
+
+  const handlePreviewImageError = async (event: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = event.currentTarget;
+    const fallback = getAlternateImageUrl(previewUrl, img.src);
+    if (fallback && !img.dataset.fallbackTried) {
+      img.dataset.fallbackTried = '1';
+      img.src = fallback;
+      setPreviewUrl(fallback);
+      return;
+    }
+
+    const livePreview = await captureLivePreview();
+    if (livePreview) {
+      img.src = livePreview;
+      setPreviewUrl(livePreview);
+      return;
+    }
+
+    img.src = getPlaceholderImage();
+  };
+
+  // ── 7. Add graphic to slot ────────────────────────────────────────────
+  const handleAddGraphic = useCallback(async (
+    slotId: string,
+    graphic: { type: 'emoji' | 'shape'; value: string; color?: string }
+  ) => {
+    setSlotStates(prev => ({
+      ...prev,
+      [slotId]: {
+        ...prev[slotId],
+        type: 'graphic' as const,
+        graphic: { ...graphic, size: 40 },
+        saved: false,
+      },
+    }));
+
+    const session = await ensureSession();
+    if (!session) return;
+
+    try {
+      await designService.updateCustomizationSlot(session._id, slotId, {
+        type: 'graphic',
+        graphic,
+      });
+      setSlotStates(prev => ({ ...prev, [slotId]: { ...prev[slotId], saved: true } }));
+    } catch { /* silent */ }
+  }, [ensureSession]);
+
+  // ── 8. Reorder layers ──────────────────────────────────────────────────
+  const handleReorderLayers = useCallback((slotIds: string[]) => {
+    // For now, just reorder the slots in state
+    // Full implementation would sync with backend
+    console.log('Reorder layers:', slotIds);
+  }, []);
+
+  // ── 9. Toggle layer visibility ─────────────────────────────────────────
+  const handleToggleVisibility = useCallback((slotId: string) => {
+    setSlotStates(prev => ({
+      ...prev,
+      [slotId]: {
+        ...prev[slotId],
+        visible: prev[slotId].visible !== false ? false : true,
+      },
+    }));
+  }, []);
+
+  // ── 10. Crop image ──────────────────────────────────────────────────────
+  const handleCropChange = useCallback(async (
+    slotId: string,
+    crop: SlotState['crop']
+  ) => {
+    setSlotStates(prev => ({
+      ...prev,
+      [slotId]: { ...prev[slotId], crop, saved: false },
+    }));
+
+    const session = await ensureSession();
+    if (!session) return;
+
+    try {
+      await designService.updateCustomizationSlot(session._id, slotId, {
+        type: 'image',
+        crop,
+      });
+      setSlotStates(prev => ({ ...prev, [slotId]: { ...prev[slotId], saved: true } }));
+    } catch { /* silent */ }
+  }, [ensureSession]);
   const handleAddToCart = async () => {
     if (!isAuthenticated) { setShowLoginModal(true); return; }
     const session = await ensureSession();
@@ -294,35 +516,79 @@ const CustomizationEditorPage: React.FC = () => {
     setFinalizing(true);
     setCartError('');
     try {
-      // Finalize customization
+      let finalized = session;
+
+      // Only render preview if we have filled slots
+      const hasFilledSlots = Object.values(slotStates).some(
+        s => s.type === 'image' && (s.previewUrl || s.file)
+      );
+      
+      // Render preview first to get the customized image
+      if (hasFilledSlots) {
+        const renderRes = await designService.renderCustomizationPreview(session._id);
+        if (renderRes.success && renderRes.data?.renderedPreview?.url) {
+          finalized = renderRes.data;
+        }
+      }
+
+      // Finalize the customization
       const finalRes = await designService.finalizeCustomization(session._id);
-      const finalized = finalRes.data;
+      if (finalRes.success) {
+        finalized = finalRes.data;
+      }
 
       const template = templateConfig?.template as TemplateConfig;
       const variant  = templateConfig?.variant;
+      const livePreview = await captureLivePreview();
+      const cartFlowType = flow === 'business_printing' ? 'printing' : flow;
+      
+      const renderedPreviewUrl = resolveImageUrl(finalized.renderedPreview?.url || '');
+      const printReadyAssetUrl = resolveImageUrl(finalized.printReadyAsset?.url || '');
+      const serverPreviewUrl = renderedPreviewUrl || printReadyAssetUrl || resolveImageUrl(previewUrl || '');
+      const customPreviewUrl = serverPreviewUrl || livePreview || '';
 
-      // Add to cart with customization reference
-      await orderService.addToCart({
-        productId,
-        productName: variant?.name ?? 'Custom Product',
-        flowType: flow,
-        quantity: 1,
-        unitPrice: variant?.salePrice ?? variant?.price ?? 0,
-        totalPrice: variant?.salePrice ?? variant?.price ?? 0,
-        variantId,
-        thumbnail: finalized.renderedPreview?.url ?? template?.assets?.editorBaseImage ?? '',
-        designPreview: finalized.renderedPreview?.url ?? '',
-        // Pass customization data as designJson (backend stores it)
-        designJson: JSON.stringify({
-          customizationId: finalized._id,
-          templateId: template?.id,
-          templateVersion: finalized.templateVersion,
-          renderedPreviewUrl: finalized.renderedPreview?.url ?? '',
-          printReadyAssetUrl: finalized.printReadyAsset?.url ?? '',
-          slotSummary: finalized.slots,
-          lockedAt: finalized.lockedAt,
-        }),
-      });
+      if (livePreview) {
+        const cachedPreviews = JSON.parse(localStorage.getItem('speedcopy_customization_previews') || '{}');
+        cachedPreviews[finalized._id] = livePreview;
+        localStorage.setItem('speedcopy_customization_previews', JSON.stringify(cachedPreviews));
+      }
+
+          console.log('[handleAddToCart] Customization finalized:', {
+            customizationId: finalized._id,
+            renderedPreview: finalized.renderedPreview?.url,
+            printReadyAsset: finalized.printReadyAsset?.url,
+            customPreviewUrl,
+          });
+
+      // Add to cart with the CUSTOM design preview
+          const addToCartPayload = {
+            productId,
+            productName: variant?.name ?? 'Custom Product',
+            flowType: cartFlowType,
+            quantity: 1,
+            unitPrice: variant?.salePrice ?? variant?.price ?? 0,
+            totalPrice: variant?.salePrice ?? variant?.price ?? 0,
+            variantId,
+            designId: finalized._id,
+            designName: 'Custom design',
+            thumbnail: customPreviewUrl,
+            designPreview: customPreviewUrl,
+            designJson: {
+              customizationId: finalized._id,
+              renderedPreviewUrl,
+              printReadyAssetUrl,
+              livePreview,
+            },
+            customization: {
+              customizationId: finalized._id,
+              templateId: template?.id || templateId || '',
+              templateVersion: template?.version || finalized.templateVersion || 0,
+              renderedPreviewUrl: customPreviewUrl,
+              printReadyAssetUrl,
+              lockedAt: finalized.lockedAt || new Date().toISOString(),
+            },
+          };
+          await orderService.addToCart(addToCartPayload);
 
       setAddedToCart(true);
     } catch {
@@ -335,10 +601,54 @@ const CustomizationEditorPage: React.FC = () => {
   // ── Derived ────────────────────────────────────────────────────────────────
   const template = templateConfig?.template as TemplateConfig | undefined;
   const variant  = templateConfig?.variant;
+  const previewTemplate = React.useMemo(() => {
+    if (!template) return template;
+    const freeTextSlots = Object.values(slotStates)
+      .filter(st => st.slotId.startsWith('free_text_') && st.type === 'text')
+      .map((st, index) => ({
+        slotId: st.slotId,
+        name: 'Custom Text',
+        type: 'text' as const,
+        geometry: {
+          x: (template.canvas.width || 600) * 0.18,
+          y: (template.canvas.height || 600) * (0.45 + index * 0.1),
+          width: (template.canvas.width || 600) * 0.64,
+          height: (template.canvas.height || 600) * 0.12,
+          shape: 'rectangle' as const,
+        },
+        behavior: {
+          movable: true,
+          rotateEnabled: true,
+        },
+        textConfig: {
+          minLength: 0,
+          maxLength: 80,
+          defaultFontFamily: st.text?.fontFamily || 'Roboto',
+          defaultFontSize: st.text?.fontSize || 28,
+          minFontSize: 10,
+          maxFontSize: 96,
+          fontWeight: st.text?.fontWeight || '700',
+          color: st.text?.color || '#111111',
+          alignment: st.text?.alignment || 'center',
+        },
+        zIndex: 80 + index,
+        required: false,
+      }));
+
+    return {
+      ...template,
+      assets: {
+        ...template.assets,
+        editorBaseImage: productImage || template.assets?.editorBaseImage,
+        mockupSceneImage: template.assets?.mockupSceneImage || productImage,
+      },
+      slots: [...template.slots, ...freeTextSlots],
+    };
+  }, [template, productImage, slotStates]);
 
   const allRequiredFilled = (): boolean => {
-    if (!template) return false;
-    return template.slots
+    if (!previewTemplate) return false;
+    return previewTemplate.slots
       .filter(s => s.required !== false)
       .every(s => {
         const st = slotStates[s.slotId];
@@ -361,7 +671,7 @@ const CustomizationEditorPage: React.FC = () => {
     );
   }
 
-  if (error && !template) {
+  if (error && !previewTemplate) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
         <div className="text-center max-w-sm">
@@ -384,7 +694,7 @@ const CustomizationEditorPage: React.FC = () => {
     );
   }
 
-  if (!template) return null;
+  if (!previewTemplate) return null;
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
@@ -401,21 +711,28 @@ const CustomizationEditorPage: React.FC = () => {
       <div className="flex flex-1 overflow-hidden" style={{ height: 'calc(100vh - 56px)' }}>
         {/* Left sidebar — slot controls */}
         <EditorSidebar
-          template={template}
+          template={previewTemplate}
           slotStates={slotStates}
           activeSlotId={activeSlotId}
           onSlotSelect={setActiveSlotId}
           onImageUpload={handleImageUpload}
           onTransformChange={handleTransformChange}
           onTextChange={handleTextChange}
+          onAddText={handleAddText}
+          onDeleteText={handleDeleteText}
+          onAddGraphic={handleAddGraphic}
+          onReorderLayers={handleReorderLayers}
+          onToggleVisibility={handleToggleVisibility}
         />
 
         {/* Center — live preview */}
         <EditorPreview
-          template={template}
+          template={previewTemplate}
           slotStates={slotStates}
           activeSlotId={activeSlotId}
           onSlotClick={setActiveSlotId}
+          onTransformChange={handleTransformChange}
+          onCropChange={handleCropChange}
         />
       </div>
 
@@ -491,7 +808,14 @@ const CustomizationEditorPage: React.FC = () => {
               <p className="font-bold text-gray-900 text-sm">Design Preview</p>
               <button onClick={() => setShowPreviewModal(false)} className="text-gray-400 text-xl font-bold">×</button>
             </div>
-            <img src={previewUrl} alt="Preview" className="w-full" />
+            <img
+              src={previewUrl}
+              alt="Preview"
+              className="w-full max-h-[60vh] object-contain bg-white"
+              onError={(event) => {
+                void handlePreviewImageError(event);
+              }}
+            />
             <div className="p-4">
               <button
                 onClick={() => { setShowPreviewModal(false); void handleAddToCart(); }}

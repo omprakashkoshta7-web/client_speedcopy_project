@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { type Product } from '../services/product.service';
+import { resolveThumbnail, getPlaceholderImage } from '../utils/image.utils';
 import { 
   calculateDiscountInfo, 
   formatPriceDisplay, 
@@ -86,13 +87,13 @@ const ProductCard: React.FC<ProductCardProps> = ({
 
           {/* Product Image */}
           <img
-            src={product.thumbnail || product.images?.[0] || '/placeholder-product.jpg'}
+            src={resolveThumbnail(product.images, product.thumbnail, product.image, product.imageUrl)}
             alt={product.name}
             className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${imageClassName}`}
             loading="lazy"
             onError={(e) => {
               const target = e.target as HTMLImageElement;
-              target.src = '/placeholder-product.jpg';
+              target.src = getPlaceholderImage();
             }}
           />
 

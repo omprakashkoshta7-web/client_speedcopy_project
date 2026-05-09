@@ -33,9 +33,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Initialize auth state from localStorage
   useEffect(() => {
     const initAuth = async () => {
+      const token = localStorage.getItem('auth_token');
       const storedUser = authService.getCurrentUser();
-      if (storedUser) {
+      if (token && storedUser) {
         setUser(storedUser);
+      } else {
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('user');
+        setUser(null);
       }
       setIsLoading(false);
     };
@@ -127,7 +132,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const value = {
     user,
-    isAuthenticated: !!user,
+    isAuthenticated: !!user && !!localStorage.getItem('auth_token'),
     isLoading,
     login,
     register,

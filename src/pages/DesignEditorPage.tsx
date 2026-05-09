@@ -22,6 +22,27 @@ import {
   Undo2,
   Upload,
   X,
+  Crop,
+  Sliders,
+  Frame,
+  Smile,
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  AlignTop,
+  AlignMiddle,
+  AlignBottom,
+  Lock,
+  Unlock,
+  EyeOff,
+  Group,
+  Ungroup,
+  ZoomIn,
+  ZoomOut,
+  RotateCw,
+  FlipHorizontal,
+  FlipVertical,
+  Search,
 } from 'lucide-react';
 import orderService from '../services/order.service';
 import productService from '../services/product.service';
@@ -29,7 +50,7 @@ import designService, { type DesignTemplate, type SavedDesign } from '../service
 import { useAuth } from '../context/AuthContext';
 import { API_CONFIG } from '../config/api.config';
 
-type ToolTab = 'images' | 'layouts' | 'text' | 'draw' | 'shapes';
+type ToolTab = 'images' | 'layouts' | 'text' | 'draw' | 'shapes' | 'crop' | 'filters' | 'frames' | 'background' | 'stickers' | 'align' | 'preview';
 
 type EditorPage = {
   id: string;
@@ -154,6 +175,74 @@ const DesignEditorPage: React.FC = () => {
   const [templatesLoading, setTemplatesLoading] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [savedDesignId, setSavedDesignId] = useState<string | null>(null);
+
+// Crop tool states
+const [cropMode, setCropMode] = useState<'free' | 'aspect' | 'circular' | 'face' | 'zoom' | null>(null);
+const [cropAspectRatio, setCropAspectRatio] = useState<string>('1:1');
+const [showCropUI, setShowCropUI] = useState(false);
+const [cropRect, setCropRect] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+
+// Filter states
+const [filters, setFilters] = useState({
+  brightness: 0,
+  contrast: 0,
+  saturation: 0,
+  blur: 0,
+  vintage: 0,
+  grayscale: 0,
+  sepia: 0,
+});
+const [showFilterPanel, setShowFilterPanel] = useState(false);
+
+// Frame control states
+const [frameControls, setFrameControls] = useState({
+  borderThickness: 0,
+  borderColor: '#000000',
+  cornerRadius: 0,
+  padding: 0,
+  shadow: 0,
+  opacity: 1,
+});
+const [showFrameControls, setShowFrameControls] = useState(false);
+
+// Text enhancement states
+const [curvedText, setCurvedText] = useState(false);
+const [textShadow, setTextShadow] = useState(false);
+const [caption, setCaption] = useState('');
+
+// Sticker states
+const [stickers, setStickers] = useState<Array<{ id: string; emoji: string; x: number; y: number; size: number }>>([]);
+const [showStickerPanel, setShowStickerPanel] = useState(false);
+
+// Background states
+const [backgroundType, setBackgroundType] = useState<'color' | 'gradient' | 'pattern' | 'image'>('color');
+const [backgroundValue, setBackgroundValue] = useState('#f5f5f5');
+const [gradientColors, setGradientColors] = useState<string[]>(['#ff6a3d', '#ffa500']);
+const [showBackgroundPanel, setShowBackgroundPanel] = useState(false);
+
+// Layer handling states
+const [layerVisibility, setLayerVisibility] = useState<Record<string, boolean>>({});
+const [layerLock, setLayerLock] = useState<Record<string, boolean>>({});
+const [selectedLayerGroup, setSelectedLayerGroup] = useState<string[]>([]);
+
+// Alignment states
+const [showAlignmentTools, setShowAlignmentTools] = useState(false);
+const [snapGuides, setSnapGuides] = useState(true);
+
+// Touch gesture states
+const [touchStart, setTouchStart] = useState<{ x: number; y: number; dist: number } | null>(null);
+
+// Preview states
+const [livePreview, setLivePreview] = useState(true);
+const [beforeAfterPreview, setBeforeAfterPreview] = useState(false);
+const [fullscreenPreview, setFullscreenPreview] = useState(false);
+const [beforeImage, setBeforeImage] = useState<string | null>(null);
+
+// Frame selection states
+const [frameCategories, setFrameCategories] = useState<Array<{ id: string; name: string; frames: any[] }>>([]);
+const [selectedCategory, setSelectedCategory] = useState('all');
+const [frameSearchQuery, setFrameSearchQuery] = useState('');
+const [showFrameSelector, setShowFrameSelector] = useState(false);
 
   const productId = searchParams.get('productId');
   const flow = (searchParams.get('flow') || 'gifting') as 'gifting' | 'shopping' | 'business_printing';
@@ -846,6 +935,530 @@ const DesignEditorPage: React.FC = () => {
     saveCanvasSnapshot(canvas);
   };
 
+  // ── Crop Functions ────────────────────────────────────────────────────────
+  const activateCrop = (mode: 'free' | 'aspect' | 'circular' | 'face' | 'zoom') => {
+    if (!canvas) return;
+    const activeObj = canvas.getActiveObject();
+    if (!activeObj || activeObj.type !== 'image') {
+      alert('Please select an image to crop');
+      return;
+    }
+    
+    setCropMode(mode);
+    setShowCropUI(true);
+    
+    // Calculate initial crop rectangle based on selected object
+    const obj = activeObj as fabric.Image;
+    const left = obj.left || 0;
+    const top = obj.top || 0;
+    const width = (obj.width || 100) * (obj.scaleX || 1);
+    const height = (obj.height || 100) * (obj.scaleY || 1);
+    
+    setCropRect({ x: left, y: top, width, height });
+  };
+
+  const applyCrop = () => {
+    if (!canvas || !cropRect || !cropMode) return;
+    
+    const activeObj = canvas.getActiveObject();
+    if (!activeObj || activeObj.type !== 'image') return;
+    
+    const img = activeObj as fabric.Image;
+    const imgElement = img.getElement();
+    
+    if (!imgElement) return;
+    
+    // Create a canvas for cropping
+    const cropCanvas = document.createElement('canvas');
+    const ctx = cropCanvas.getContext('2d');
+    if (!ctx) return;
+    
+    const cropX = Math.max(0, Math.min(cropRect.x - (img.left || 0), imgElement.width));
+    const cropY = Math.max(0, Math.min(cropRect.y - (img.top || 0), imgElement.height));
+    const cropWidth = Math.min(cropRect.width, imgElement.width - cropX);
+    const cropHeight = Math.min(cropRect.height, imgElement.height - cropY);
+    
+    if (cropMode === 'circular') {
+      // Create circular crop
+      cropCanvas.width = cropWidth;
+      cropCanvas.height = cropHeight;
+      ctx.beginPath();
+      ctx.arc(cropWidth / 2, cropHeight / 2, Math.min(cropWidth, cropHeight) / 2, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+    } else {
+      cropCanvas.width = cropWidth;
+      cropCanvas.height = cropHeight;
+    }
+    
+    ctx.drawImage(imgElement, cropX, cropY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+    
+    const croppedDataUrl = cropCanvas.toDataURL();
+    
+    // Replace the image with cropped version
+    fabric.Image.fromURL(croppedDataUrl, (newImg: any) => {
+      if (!newImg) return;
+      
+      newImg.set({
+        left: img.left,
+        top: img.top,
+        originX: 'center',
+        originY: 'center',
+      });
+      
+      canvas.remove(img);
+      canvas.add(newImg);
+      canvas.setActiveObject(newImg);
+      canvas.renderAll();
+      saveCanvasSnapshot(canvas);
+    });
+    
+    setShowCropUI(false);
+    setCropMode(null);
+    setCropRect(null);
+  };
+
+  const cancelCrop = () => {
+    setShowCropUI(false);
+    setCropMode(null);
+    setCropRect(null);
+  };
+
+  // ── Filter Functions ───────────────────────────────────────────────────────
+  const applyFilters = () => {
+    if (!canvas) return;
+    const activeObj = canvas.getActiveObject();
+    if (!activeObj || activeObj.type !== 'image') {
+      alert('Please select an image to apply filters');
+      return;
+    }
+    
+    const img = activeObj as fabric.Image;
+    
+    // Clear existing filters
+    img.filters = [];
+    
+    // Apply brightness
+    if (filters.brightness !== 0) {
+      img.filters.push(new fabric.Image.filters.Brightness({ brightness: filters.brightness / 100 }));
+    }
+    
+    // Apply contrast
+    if (filters.contrast !== 0) {
+      img.filters.push(new fabric.Image.filters.Contrast({ contrast: filters.contrast / 100 }));
+    }
+    
+    // Apply saturation
+    if (filters.saturation !== 0) {
+      img.filters.push(new fabric.Image.filters.Saturation({ saturation: filters.saturation / 100 }));
+    }
+    
+    // Apply blur
+    if (filters.blur > 0) {
+      img.filters.push(new fabric.Image.filters.Blur({ blur: filters.blur / 10 }));
+    }
+    
+    // Apply grayscale
+    if (filters.grayscale > 0) {
+      img.filters.push(new fabric.Image.filters.Grayscale({ value: filters.grayscale / 100 }));
+    }
+    
+    // Apply sepia
+    if (filters.sepia > 0) {
+      img.filters.push(new fabric.Image.filters.Sepia({ value: filters.sepia / 100 }));
+    }
+    
+    // Apply vintage
+    if (filters.vintage > 0) {
+      img.filters.push(new fabric.Image.filters.Sepia({ value: 0.5 }));
+      img.filters.push(new fabric.Image.filters.Brightness({ brightness: -0.1 }));
+      img.filters.push(new fabric.Image.filters.Contrast({ contrast: -0.2 }));
+    }
+    
+    img.applyFilters();
+    canvas.renderAll();
+    saveCanvasSnapshot(canvas);
+  };
+
+  const resetFilters = () => {
+    setFilters({
+      brightness: 0,
+      contrast: 0,
+      saturation: 0,
+      blur: 0,
+      vintage: 0,
+      grayscale: 0,
+      sepia: 0,
+    });
+    
+    if (!canvas) return;
+    const activeObj = canvas.getActiveObject();
+    if (!activeObj || activeObj.type !== 'image') return;
+    
+    const img = activeObj as fabric.Image;
+    img.filters = [];
+    img.applyFilters();
+    canvas.renderAll();
+  };
+
+  // ── Frame Control Functions ───────────────────────────────────────────────
+  const applyFrameControls = () => {
+    if (!canvas) return;
+    
+    // Find frame object (background image)
+    const objects = canvas.getObjects();
+    const frameObj = objects.find(obj => (obj as any).name === 'frame_background');
+    
+    if (!frameObj) {
+      alert('No frame found to apply controls');
+      return;
+    }
+    
+    // Apply border (stroke)
+    if (frameControls.borderThickness > 0) {
+      frameObj.set({
+        stroke: frameControls.borderColor,
+        strokeWidth: frameControls.borderThickness,
+      });
+    }
+    
+    // Apply corner radius (for rect objects)
+    if (frameObj.type === 'rect') {
+      (frameObj as fabric.Rect).set({ rx: frameControls.cornerRadius, ry: frameControls.cornerRadius });
+    }
+    
+    // Apply opacity
+    frameObj.set({ opacity: frameControls.opacity });
+    
+    // Apply shadow
+    if (frameControls.shadow > 0) {
+      frameObj.set({
+        shadow: new fabric.Shadow({
+          color: 'rgba(0,0,0,0.3)',
+          blur: frameControls.shadow,
+          offsetX: 0,
+          offsetY: frameControls.shadow / 2,
+        }),
+      });
+    }
+    
+    canvas.renderAll();
+    saveCanvasSnapshot(canvas);
+  };
+
+  // ── Image Placement/Rotation Functions ────────────────────────────────────
+  const rotateImage = (degrees: number) => {
+    if (!canvas) return;
+    const activeObj = canvas.getActiveObject();
+    if (!activeObj) return;
+    
+    const currentAngle = activeObj.angle || 0;
+    activeObj.set({ angle: currentAngle + degrees });
+    canvas.renderAll();
+    saveCanvasSnapshot(canvas);
+  };
+
+  const flipImage = (direction: 'horizontal' | 'vertical') => {
+    if (!canvas) return;
+    const activeObj = canvas.getActiveObject();
+    if (!activeObj) return;
+    
+    if (direction === 'horizontal') {
+      activeObj.set({ scaleX: -(activeObj.scaleX || 1) });
+    } else {
+      activeObj.set({ scaleY: -(activeObj.scaleY || 1) });
+    }
+    canvas.renderAll();
+    saveCanvasSnapshot(canvas);
+  };
+
+  // ── Text Enhancement Functions ────────────────────────────────────────────
+  const addCurvedText = (text: string) => {
+    if (!canvas) return;
+    
+    // Create curved text using path
+    const curvePath = new fabric.Path('M 100 300 Q 300 100 500 300', {
+      fill: 'transparent',
+      stroke: 'transparent',
+    });
+    
+    const fontSize = 24;
+    const iText = new fabric.IText(text || 'Curved Text', {
+      fontSize,
+      fill: fontColor,
+      fontFamily: 'Georgia',
+      fontWeight,
+      fontStyle,
+      cornerColor: '#ff6a3d',
+      borderColor: '#ff6a3d',
+    });
+    
+    // Position along path (simplified - in production, use proper text-on-path)
+    iText.set({ left: 200, top: 200, angle: 0 });
+    
+    canvas.add(iText);
+    canvas.setActiveObject(iText);
+    canvas.renderAll();
+    saveCanvasSnapshot(canvas);
+  };
+
+  const addCaption = (captionText: string) => {
+    if (!canvas) return;
+    
+    const caption = new fabric.IText(captionText || 'Enter caption...', {
+      fontSize: 14,
+      fill: '#666666',
+      fontFamily: 'Arial',
+      fontStyle: 'italic',
+      left: 100,
+      top: 400,
+      cornerColor: '#ff6a3d',
+      borderColor: '#ff6a3d',
+    });
+    
+    canvas.add(caption);
+    canvas.setActiveObject(caption);
+    canvas.renderAll();
+    saveCanvasSnapshot(canvas);
+  };
+
+  // ── Sticker Functions ──────────────────────────────────────────────────────
+  const addSticker = (emoji: string) => {
+    if (!canvas) return;
+    
+    const stickerId = `sticker_${Date.now()}`;
+    const stickerObj = new fabric.IText(emoji, {
+      fontSize: 40,
+      left: canvas.width! / 2,
+      top: canvas.height! / 2,
+      originX: 'center',
+      originY: 'center',
+      cornerColor: '#ff6a3d',
+      borderColor: '#ff6a3d',
+    });
+    
+    canvas.add(stickerObj);
+    setStickers(prev => [...prev, { id: stickerId, emoji, x: canvas.width! / 2, y: canvas.height! / 2, size: 40 }]);
+    canvas.renderAll();
+    saveCanvasSnapshot(canvas);
+  };
+
+  // ── Background Functions ───────────────────────────────────────────────────
+  const changeBackground = () => {
+    if (!canvas) return;
+    
+    if (backgroundType === 'color') {
+      canvas.setBackgroundColor(backgroundValue, () => {
+        canvas.renderAll();
+      });
+    } else if (backgroundType === 'gradient') {
+      const gradient = new fabric.Gradient({
+        type: 'linear',
+        gradientUnits: 'pixels',
+        coords: { x1: 0, y1: 0, x2: canvas.width, y2: 0 },
+        colorStops: [
+          { offset: 0, color: gradientColors[0] },
+          { offset: 1, color: gradientColors[1] },
+        ],
+      });
+      canvas.setBackgroundColor(gradient, () => {
+        canvas.renderAll();
+      });
+    }
+    // For pattern and image, additional implementation needed
+    
+    saveCanvasSnapshot(canvas);
+  };
+
+  // ── Alignment Functions ────────────────────────────────────────────────────
+  const alignSelected = (alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => {
+    if (!canvas) return;
+    const activeObj = canvas.getActiveObject();
+    if (!activeObj) return;
+    
+    const canvasWidth = canvas.width!;
+    const canvasHeight = canvas.height!;
+    const objWidth = (activeObj.width || 0) * (activeObj.scaleX || 1);
+    const objHeight = (activeObj.height || 0) * (activeObj.scaleY || 1);
+    
+    switch (alignment) {
+      case 'left':
+        activeObj.set({ left: 0 });
+        break;
+      case 'center':
+        activeObj.set({ left: (canvasWidth - objWidth) / 2 });
+        break;
+      case 'right':
+        activeObj.set({ left: canvasWidth - objWidth });
+        break;
+      case 'top':
+        activeObj.set({ top: 0 });
+        break;
+      case 'middle':
+        activeObj.set({ top: (canvasHeight - objHeight) / 2 });
+        break;
+      case 'bottom':
+        activeObj.set({ top: canvasHeight - objHeight });
+        break;
+    }
+    
+    canvas.renderAll();
+    saveCanvasSnapshot(canvas);
+  };
+
+  const autoFitToFrame = () => {
+    if (!canvas) return;
+    const activeObj = canvas.getActiveObject();
+    if (!activeObj) return;
+    
+    const frameWidth = canvas.width! * 0.9;
+    const frameHeight = canvas.height! * 0.9;
+    const objWidth = activeObj.width || 100;
+    const objHeight = activeObj.height || 100;
+    
+    const scaleX = frameWidth / objWidth;
+    const scaleY = frameHeight / objHeight;
+    const scale = Math.min(scaleX, scaleY);
+    
+    activeObj.set({
+      scaleX: scale,
+      scaleY: scale,
+      left: (canvas.width! - objWidth * scale) / 2,
+      top: (canvas.height! - objHeight * scale) / 2,
+    });
+    
+    canvas.renderAll();
+    saveCanvasSnapshot(canvas);
+  };
+
+  // ── Layer Handling Functions ──────────────────────────────────────────────
+  const toggleLayerVisibility = (objectId: string) => {
+    if (!canvas) return;
+    const obj = canvas.getObjects().find(o => (o as any).id === objectId);
+    if (!obj) return;
+    
+    const isVisible = layerVisibility[objectId] !== false;
+    obj.set({ visible: !isVisible });
+    setLayerVisibility(prev => ({ ...prev, [objectId]: !isVisible }));
+    canvas.renderAll();
+  };
+
+  const toggleLayerLock = (objectId: string) => {
+    if (!canvas) return;
+    const obj = canvas.getObjects().find(o => (o as any).id === objectId);
+    if (!obj) return;
+    
+    const isLocked = layerLock[objectId] || false;
+    obj.set({ selectable: isLocked, evented: isLocked });
+    setLayerLock(prev => ({ ...prev, [objectId]: !isLocked }));
+    canvas.renderAll();
+  };
+
+  const groupSelected = () => {
+    if (!canvas) return;
+    const activeObjects = canvas.getActiveObjects();
+    if (activeObjects.length < 2) {
+      alert('Select at least 2 objects to group');
+      return;
+    }
+    
+    const group = new fabric.Group(activeObjects, {
+      cornerColor: '#ff6a3d',
+      borderColor: '#ff6a3d',
+    });
+    
+    canvas.discardActiveObject();
+    activeObjects.forEach(obj => canvas.remove(obj));
+    canvas.add(group);
+    canvas.setActiveObject(group);
+    canvas.renderAll();
+    saveCanvasSnapshot(canvas);
+  };
+
+  // ── Preview Functions ─────────────────────────────────────────────────────
+  const generateBeforeAfterPreview = () => {
+    if (!canvas) return;
+    
+    const currentState = canvas.toDataURL({ format: 'png', multiplier: 1 });
+    setBeforeImage(canvas.toDataURL({ format: 'png', multiplier: 1 }));
+    
+    // Apply filters temporarily for after image
+    setBeforeAfterPreview(true);
+  };
+
+  const toggleFullscreenPreview = () => {
+    setFullscreenPreview(prev => !prev);
+    if (!fullscreenPreview && canvas) {
+      setPreviewImage(canvas.toDataURL({ format: 'png', multiplier: 1 }));
+    }
+  };
+
+  // ── Frame Selection Functions ─────────────────────────────────────────────
+  const loadFrameCategories = async () => {
+    // Mock frame categories - in production, fetch from backend
+    const categories = [
+      {
+        id: 'wedding',
+        name: 'Wedding',
+        frames: [
+          { id: 'w1', name: 'Classic Wedding', thumbnail: '', category: 'wedding' },
+          { id: 'w2', name: 'Modern Wedding', thumbnail: '', category: 'wedding' },
+        ],
+      },
+      {
+        id: 'birthday',
+        name: 'Birthday',
+        frames: [
+          { id: 'b1', name: 'Birthday Fun', thumbnail: '', category: 'birthday' },
+          { id: 'b2', name: 'Birthday Elegant', thumbnail: '', category: 'birthday' },
+        ],
+      },
+      {
+        id: 'festive',
+        name: 'Festive',
+        frames: [
+          { id: 'f1', name: 'Diwali Special', thumbnail: '', category: 'festive' },
+          { id: 'f2', name: 'Christmas', thumbnail: '', category: 'festive' },
+        ],
+      },
+    ];
+    
+    setFrameCategories(categories);
+  };
+
+  const selectFrameFromSelector = async (frame: any) => {
+    if (!canvas) return;
+    
+    // Load selected frame as background
+    if (frame.thumbnail) {
+      const img = await loadImageAsync(frame.thumbnail);
+      if (img) {
+        canvas.clear();
+        const maxWidth = 900;
+        const scale = maxWidth / img.width;
+        const newWidth = img.width * scale;
+        const newHeight = img.height * scale;
+        
+        canvas.setDimensions({ width: newWidth, height: newHeight });
+        img.set({
+          left: 0,
+          top: 0,
+          scaleX: scale,
+          scaleY: scale,
+          selectable: false,
+          evented: false,
+          name: 'frame_background',
+        });
+        
+        canvas.add(img);
+        canvas.renderAll();
+        saveCanvasSnapshot(canvas);
+      }
+    }
+    
+    setShowFrameSelector(false);
+  };
+
   const handleFilesAdded = async (files: FileList | null) => {
     if (!files || !files.length) return;
     const nextAssets: string[] = [];
@@ -1140,10 +1753,17 @@ const DesignEditorPage: React.FC = () => {
       { key: 'text', label: 'Text', icon: <Type size={16} /> },
       { key: 'draw', label: 'Draw', icon: <PenTool size={16} /> },
       { key: 'shapes', label: 'Shapes', icon: <Square size={16} /> },
+      { key: 'crop', label: 'Crop', icon: <Crop size={16} /> },
+      { key: 'filters', label: 'Filters', icon: <Sliders size={16} /> },
+      { key: 'frames', label: 'Frames', icon: <Frame size={16} /> },
+      { key: 'background', label: 'BG', icon: <Palette size={16} /> },
+      { key: 'stickers', label: 'Stickers', icon: <Smile size={16} /> },
+      { key: 'align', label: 'Align', icon: <AlignCenter size={16} /> },
+      { key: 'preview', label: 'Preview', icon: <Eye size={16} /> },
     ];
 
     return (
-      <div className="w-[74px] shrink-0 border-r border-gray-200 bg-[#fbfbfb]">
+      <div className="w-[74px] shrink-0 border-r border-gray-200 bg-[#fbfbfb] overflow-y-auto">
         <div className="flex h-full flex-col items-center gap-3 px-2 py-4">
           {items.map((item) => {
             const isActive = activeTab === item.key;

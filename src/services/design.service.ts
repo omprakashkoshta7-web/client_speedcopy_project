@@ -1,5 +1,6 @@
 import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
+import { normalizeImageUrl } from '../utils/image.utils';
 
 // Template interface matching backend schema
 export interface DesignTemplate {
@@ -202,9 +203,13 @@ export interface TemplateConfigResponse {
     currency: string;
     attributes: Record<string, string>;
     previewImages: Array<{ url: string; type?: string }>;
+    templateIds?: string[];
+    defaultTemplateId?: string;
   };
   template: TemplateConfig | null;
   availableTemplatesCount?: number;
+  defaultTemplateId?: string;
+  templates?: PublishedTemplateSummary[];
 }
 
 // Variant template config — kept for backward compat
@@ -337,6 +342,46 @@ class DesignService {
 
   private wrapSuccess(data: any) {
     return { success: true, data };
+  }
+
+  private normalizeTemplateSummary(template: PublishedTemplateSummary): PublishedTemplateSummary {
+    return {
+      ...template,
+      thumbnail: normalizeImageUrl(template.thumbnail),
+      previewImage: normalizeImageUrl(template.previewImage),
+    };
+  }
+
+  private normalizeTemplateConfigResponse(data: TemplateConfigResponse | null): TemplateConfigResponse | null {
+    if (!data) return data;
+
+    const template = data.template
+      ? {
+          ...data.template,
+          assets: {
+            ...data.template.assets,
+            editorBaseImage: normalizeImageUrl(data.template.assets?.editorBaseImage),
+            overlayImage: normalizeImageUrl(data.template.assets?.overlayImage),
+            maskImage: normalizeImageUrl(data.template.assets?.maskImage),
+            mockupSceneImage: normalizeImageUrl(data.template.assets?.mockupSceneImage),
+          },
+        }
+      : data.template;
+
+    return {
+      ...data,
+      template,
+      variant: data.variant
+        ? {
+            ...data.variant,
+            previewImages: (data.variant.previewImages || []).map((img: any) => ({
+              ...img,
+              url: normalizeImageUrl(img?.url || img),
+            })),
+          }
+        : data.variant,
+      templates: data.templates?.map(t => this.normalizeTemplateSummary(t)),
+    };
   }
 
   /**
@@ -747,7 +792,7 @@ class DesignService {
     try {
       const response = await apiClient.get(API_CONFIG.ENDPOINTS.DESIGNS.TEMPLATE_CONFIG(variantId));
       const data = response.data?.data ?? response.data ?? null;
-      return { success: true, data };
+      return { success: true, data: this.normalizeTemplateConfigResponse(data) };
     } catch (error: any) {
       if (error?.response?.status === 404 || error?.response?.status === 400) {
         return { success: false, data: null };
@@ -838,11 +883,12 @@ class DesignService {
     id: string,
     slotId: string,
     data: {
-      type: 'image' | 'text';
+      type: 'image' | 'text' | 'graphic';
       asset?: SlotCustomization['asset'];
       transform?: SlotCustomization['transform'];
       crop?: SlotCustomization['crop'];
       text?: SlotCustomization['text'];
+      graphic?: any;
     }
   ): Promise<{ success: boolean; data: Customization }> {
     try {
@@ -941,7 +987,15 @@ class DesignService {
         API_CONFIG.ENDPOINTS.DESIGNS.TEMPLATES_BY_VARIANT(variantId)
       );
       const data = response.data?.data ?? response.data ?? null;
-      return { success: true, data };
+      return {
+        success: true,
+        data: data
+          ? {
+              ...data,
+              templates: (data.templates || []).map((t: PublishedTemplateSummary) => this.normalizeTemplateSummary(t)),
+            }
+          : data,
+      };
     } catch (error: any) {
       if (error?.response?.status === 404) return { success: false, data: null };
       console.warn('⚠️ getTemplatesByVariant failed:', error?.response?.status);
@@ -964,7 +1018,7 @@ class DesignService {
       );
       const raw = response.data?.data ?? response.data;
       const templates = Array.isArray(raw) ? raw : raw?.templates ?? [];
-      return { success: true, data: templates };
+      return { success: true, data: templates.map((t: PublishedTemplateSummary) => this.normalizeTemplateSummary(t)) };
     } catch (error: any) {
       console.warn('⚠️ getTemplatesByProduct failed:', error?.response?.status);
       return { success: false, data: [] };
@@ -985,11 +1039,125 @@ class DesignService {
         API_CONFIG.ENDPOINTS.DESIGNS.TEMPLATE_BY_ID(templateId)
       );
       const data = response.data?.data ?? response.data ?? null;
-      return { success: true, data };
+      return { success: true, data: data ? this.normalizeTemplateSummary(data) : data };
     } catch (error: any) {
       if (error?.response?.status === 404) return { success: false, data: null };
       console.warn('⚠️ getTemplateById failed:', error?.response?.status);
       return { success: false, data: null };
+    }
+  }
+
+  // ─── Admin Template Lifecycle APIs ───────────────────────────────────────
+
+  /**
+   * GET /api/designs/admin/template-definitions/:id  🔒 admin required
+   * Fetch one admin template record by ID.
+   */
+  async getAdminTemplate(templateId: string): Promise<{
+    success: boolean;
+    data: AdminTemplateDefinition | null;
+  }> {
+    try {
+      const response = await apiClient.get(
+        API_CONFIG.ENDPOINTS.DESIGNS.ADMIN_TEMPLATE(templateId)
+      );
+      const data = response.data?.data ?? response.data ?? null;
+      return { success: true, data };
+    } catch (error: any) {
+      if (error?.response?.status === 404) return { success: false, data: null };
+      console.warn('⚠️ getAdminTemplate failed:', error?.response?.status);
+      return { success: false, data: null };
+    }
+  }
+
+  /**
+   * GET /api/designs/admin/template-definitions/:id/validation  🔒 admin required
+   * Validate whether template is publish-ready.
+   */
+  async validateAdminTemplate(templateId: string): Promise<{
+    success: boolean;
+    data: TemplateValidationResult | null;
+  }> {
+    try {
+      const response = await apiClient.get(
+        API_CONFIG.ENDPOINTS.DESIGNS.ADMIN_TEMPLATE_VALIDATION(templateId)
+      );
+      const data = response.data?.data ?? response.data ?? null;
+      return { success: true, data };
+    } catch (error: any) {
+      console.warn('⚠️ validateAdminTemplate failed:', error?.response?.status);
+      return { success: false, data: null };
+    }
+  }
+
+  /**
+   * POST /api/designs/admin/template-definitions/:id/duplicate  🔒 admin required
+   * Duplicate an existing template.
+   */
+  async duplicateAdminTemplate(
+    templateId: string,
+    data?: { name?: string; variantId?: string }
+  ): Promise<{
+    success: boolean;
+    data: AdminTemplateDefinition | null;
+    message: string;
+  }> {
+    try {
+      const response = await apiClient.post(
+        API_CONFIG.ENDPOINTS.DESIGNS.ADMIN_TEMPLATE_DUPLICATE(templateId),
+        data || {}
+      );
+      const result = response.data?.data ?? response.data;
+      return { success: true, data: result, message: response.data?.message || 'Template duplicated' };
+    } catch (error: any) {
+      console.warn('⚠️ duplicateAdminTemplate failed:', error?.response?.status);
+      throw error;
+    }
+  }
+
+  /**
+   * POST /api/designs/admin/template-definitions/:id/unpublish  🔒 admin required
+   * Move published template back to draft state.
+   */
+  async unpublishAdminTemplate(templateId: string): Promise<{
+    success: boolean;
+    data: AdminTemplateDefinition | null;
+    message: string;
+  }> {
+    try {
+      const response = await apiClient.post(
+        API_CONFIG.ENDPOINTS.DESIGNS.ADMIN_TEMPLATE_UNPUBLISH(templateId)
+      );
+      const result = response.data?.data ?? response.data;
+      return { success: true, data: result, message: response.data?.message || 'Template unpublished' };
+    } catch (error: any) {
+      console.warn('⚠️ unpublishAdminTemplate failed:', error?.response?.status);
+      throw error;
+    }
+  }
+
+  /**
+   * PATCH /api/designs/admin/template-definitions/:id/status  🔒 admin required
+   * Explicitly set template status.
+   */
+  async updateAdminTemplateStatus(
+    templateId: string,
+    status: 'draft' | 'published' | 'archived'
+  ): Promise<{
+    success: boolean;
+    data: AdminTemplateDefinition | null;
+    message: string;
+  }> {
+    try {
+      const response = await apiClient.patch(
+        API_CONFIG.ENDPOINTS.DESIGNS.ADMIN_TEMPLATE_STATUS(templateId),
+        { status }
+      );
+      const result = response.data?.data ?? response.data;
+      return { success: true, data: result, message: response.data?.message || 'Status updated' };
+    } catch (error: any) {
+      console.warn('⚠️ updateAdminTemplateStatus failed:', error?.response?.status);
+      throw error;
     }
   }
 }
@@ -1014,6 +1182,41 @@ export interface PublishedTemplateSummary {
     unit?: string;
   };
   tags?: string[];
+}
+
+export interface TemplateValidationResult {
+  canPublish: boolean;
+  errors: string[];
+  warnings: string[];
+  summary: {
+    slotCount: number;
+    requiredSlotCount: number;
+  };
+}
+
+export interface AdminTemplateDefinition {
+  _id: string;
+  name: string;
+  slug: string;
+  version: number;
+  status: 'draft' | 'published' | 'archived';
+  variantId?: string;
+  productId?: string;
+  assets?: {
+    editorBaseImage?: string;
+    overlayImage?: string;
+    maskImage?: string;
+    mockupSceneImage?: string;
+  };
+  canvas?: {
+    width: number;
+    height: number;
+    unit: string;
+    dpi?: number;
+  };
+  slots?: TemplateSlot[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export default new DesignService();

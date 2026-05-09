@@ -11,11 +11,16 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      '/uploads': {
+        target: 'http://localhost:4000',
+        changeOrigin: true,
+        secure: false,
+      },
     },
   },
   optimizeDeps: {
     exclude: ['lucide-react'],
-    include: ['fabric'],
+    include: ['fabric', '@pqina/pintura', '@pqina/react-pintura'],
   },
   build: {
     commonjsOptions: {

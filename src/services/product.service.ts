@@ -1,5 +1,6 @@
 import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
+import { normalizeImageUrl } from '../utils/image.utils';
 
 // Gateway URL: https://gateway-yvakohiopa-de.a.run.app
 export type StoreQueryParams = {
@@ -106,6 +107,16 @@ export interface Subcategory {
 export interface ProductVariant {
   _id: string;
   product: string;
+  name?: string;
+  attributes?: Record<string, string>;
+  pricing?: {
+    mrp?: number;
+    salePrice?: number;
+    currency?: string;
+    taxInclusive?: boolean;
+  };
+  price?: number;
+  sku?: string;
   size?: string;
   size_label?: string;
   paper_type?: string;
@@ -114,6 +125,17 @@ export interface ProductVariant {
   stock: number;
   additional_price: number;
   isActive: boolean;
+  // Image fields
+  images?: string[];
+  thumbnail?: string;
+  thumbnailUrl?: string;
+  imageUrl?: string;
+  image_url?: string;
+  image?: string;
+  previewImage?: string;
+  previewImageUrl?: string;
+  previewImages?: Array<{ url?: string; type?: string; label?: string }>;
+  media?: Array<{ url?: string; type?: string; label?: string }>;
 }
 
 export interface Product {
@@ -140,6 +162,8 @@ export interface Product {
   variants?: ProductVariant[];
   images?: string[];
   thumbnail?: string;
+  image?: string;
+  imageUrl?: string;
   specs?: {
     paper_weight?: string;
     page_count?: string;
@@ -223,6 +247,72 @@ interface ApiResponse<T> {
 // ============================================================================
 
 class ProductService {
+  private normalizeVariant(variant: ProductVariant): ProductVariant {
+    const previewImages = Array.isArray(variant.previewImages)
+      ? variant.previewImages
+          .map((img) => ({ ...img, url: normalizeImageUrl(img?.url) }))
+          .filter((img) => Boolean(img.url))
+      : [];
+    const mediaImages = Array.isArray(variant.media)
+      ? variant.media
+          .map((img) => ({ ...img, url: normalizeImageUrl(img?.url) }))
+          .filter((img) => Boolean(img.url))
+      : [];
+    const previewThumbnail =
+      previewImages.find((img) => img.type === 'thumbnail')?.url ||
+      mediaImages.find((img) => img.type === 'thumbnail')?.url ||
+      previewImages[0]?.url ||
+      mediaImages[0]?.url ||
+      '';
+    const directThumbnail = normalizeImageUrl(
+      variant.thumbnail ||
+      variant.thumbnailUrl ||
+      variant.imageUrl ||
+      variant.image_url ||
+      variant.image ||
+      variant.previewImageUrl ||
+      variant.previewImage ||
+      variant.images?.[0]
+    );
+    const attributes = variant.attributes || {};
+
+    return {
+      ...variant,
+      size: variant.size || attributes.size,
+      size_label: variant.size_label || attributes.size_label || attributes.size,
+      paper_type: variant.paper_type || attributes.paper_type || attributes.paper,
+      cover_color_name: variant.cover_color_name || attributes.color || attributes.cover_color_name,
+      additional_price: variant.additional_price ?? variant.pricing?.salePrice ?? variant.price ?? 0,
+      images: Array.isArray(variant.images) ? variant.images.map(normalizeImageUrl).filter(Boolean) : variant.images,
+      thumbnail: directThumbnail || previewThumbnail,
+      imageUrl: directThumbnail || previewThumbnail,
+      image: directThumbnail || previewThumbnail,
+      previewImages,
+      media: mediaImages,
+    };
+  }
+
+  private normalizeProduct(product: Product): Product {
+    return {
+      ...product,
+      images: Array.isArray(product.images) ? product.images.map(normalizeImageUrl).filter(Boolean) : product.images,
+      thumbnail: normalizeImageUrl(product.thumbnail),
+      image: normalizeImageUrl(product.image),
+      imageUrl: normalizeImageUrl(product.imageUrl),
+      variants: product.variants?.map(v => this.normalizeVariant(v)),
+    };
+  }
+
+  private normalizeProductsResponse(response: ApiResponse<ProductsResponse>): ApiResponse<ProductsResponse> {
+    return {
+      ...response,
+      data: {
+        ...response.data,
+        products: (response.data?.products || []).map(p => this.normalizeProduct(p)),
+      },
+    };
+  }
+
   // ========================================
   // PRODUCTS APIs (3)
   // ========================================
@@ -239,12 +329,13 @@ class ProductService {
         { params: query }
       );
       console.log('✅ [Product Service] Products fetched:', response.data);
+      const normalized = this.normalizeProductsResponse(response.data);
       
       // Cache products list
       const cacheKey = `products_${JSON.stringify(query)}`;
-      localStorage.setItem(cacheKey, JSON.stringify(response.data));
+      localStorage.setItem(cacheKey, JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Product Service] Failed to fetch products:', error);
       
@@ -289,11 +380,15 @@ class ProductService {
         API_CONFIG.ENDPOINTS.PRODUCTS.GENERAL.BY_ID(id)
       );
       console.log('✅ [Product Service] Product fetched:', response.data);
+      const normalized = {
+        ...response.data,
+        data: this.normalizeProduct(response.data.data),
+      };
       
       // Cache product
-      localStorage.setItem(`product_${id}`, JSON.stringify(response.data));
+      localStorage.setItem(`product_${id}`, JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Product Service] Failed to fetch product by ID:', error);
       
@@ -319,11 +414,15 @@ class ProductService {
         API_CONFIG.ENDPOINTS.PRODUCTS.GENERAL.BY_SLUG(slug)
       );
       console.log('✅ [Product Service] Product fetched:', response.data);
+      const normalized = {
+        ...response.data,
+        data: this.normalizeProduct(response.data.data),
+      };
       
       // Cache product
-      localStorage.setItem(`product_slug_${slug}`, JSON.stringify(response.data));
+      localStorage.setItem(`product_slug_${slug}`, JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Product Service] Failed to fetch product by slug:', error);
       
@@ -512,11 +611,16 @@ class ProductService {
    */
   async getVariantsByProduct(productId: string): Promise<ProductVariant[]> {
     try {
-      const response = await apiClient.get(`${API_CONFIG.ENDPOINTS.PRODUCTS.GENERAL.LIST}/variants`, {
-        params: { productId },
-      });
+      const response = await apiClient.get(
+        API_CONFIG.ENDPOINTS.PRODUCTS.GENERAL.VARIANTS_BY_PRODUCT(productId)
+      );
       const data = response.data?.data ?? response.data;
-      return Array.isArray(data) ? data : [];
+      const variants = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.variants)
+          ? data.variants
+          : [];
+      return variants.map(v => this.normalizeVariant(v));
     } catch (error) {
       console.warn('⚠️ getVariantsByProduct failed:', error);
       return [];
@@ -564,11 +668,15 @@ class ProductService {
         API_CONFIG.ENDPOINTS.PRODUCTS.GIFTING.PRODUCT_BY_ID(id)
       );
       console.log('✅ [Product Service] Gifting product fetched:', response.data);
+      const normalized = {
+        ...response.data,
+        data: this.normalizeProduct(response.data.data),
+      };
       
       // Cache product
-      localStorage.setItem(`gifting_product_${id}`, JSON.stringify(response.data));
+      localStorage.setItem(`gifting_product_${id}`, JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Product Service] Failed to fetch gifting product by ID:', error);
       
@@ -605,11 +713,15 @@ class ProductService {
         API_CONFIG.ENDPOINTS.PRODUCTS.SHOPPING.PRODUCT_BY_ID(id)
       );
       console.log('✅ [Product Service] Shopping product fetched:', response.data);
+      const normalized = {
+        ...response.data,
+        data: this.normalizeProduct(response.data.data),
+      };
       
       // Cache product
-      localStorage.setItem(`shopping_product_${id}`, JSON.stringify(response.data));
+      localStorage.setItem(`shopping_product_${id}`, JSON.stringify(normalized));
       
-      return response.data;
+      return normalized;
     } catch (error: any) {
       console.error('❌ [Product Service] Failed to fetch shopping product by ID:', error);
       

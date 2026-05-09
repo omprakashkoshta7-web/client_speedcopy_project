@@ -11,6 +11,7 @@ import {
   getDealCountdown,
   getDiscountBadgeClasses 
 } from '../utils/discount.utils';
+import { getPlaceholderImage, resolveThumbnail } from '../utils/image.utils';
 
 const GiftingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -191,7 +192,7 @@ const GiftingPage: React.FC = () => {
                       )}
                       
                       <img
-                        src={product.images?.[0] || product.thumbnail || 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=400&q=80'}
+                        src={resolveThumbnail(product.images, product.thumbnail, product.image, product.imageUrl) || getPlaceholderImage()}
                         alt={product.name}
                         loading="lazy"
                         decoding="async"
@@ -467,7 +468,7 @@ const GiftingPage: React.FC = () => {
                       </div>
                     )}
                     
-                    <img src={product.images?.[0] || product.thumbnail || 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=400&q=80'} alt={product.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                    <img src={resolveThumbnail(product.images, product.thumbnail, product.image, product.imageUrl) || getPlaceholderImage()} alt={product.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   </div>
                   <div className="p-4">
                     <p className="font-bold text-gray-900 text-sm mt-1.5 mb-2">{product.name}</p>
@@ -568,5 +569,4 @@ const GiftingPage: React.FC = () => {
 };
 
 export default GiftingPage;
-
 

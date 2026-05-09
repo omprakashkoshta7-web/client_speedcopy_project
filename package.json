@@ -10,7 +10,9 @@
     "lint": "eslint .",
     "preview": "vite preview"
   },
-  "dependencies": {
+"dependencies": {
+    "@pqina/pintura": "^8.96.4",
+    "@pqina/react-pintura": "^9.0.4",
     "axios": "^1.6.0",
     "fabric": "^5.3.0",
     "html2canvas": "^1.4.1",

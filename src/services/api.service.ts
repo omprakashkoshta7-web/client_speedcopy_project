@@ -3,15 +3,15 @@ import { API_CONFIG } from '../config/api.config';
 
 const isAuthenticationFailure = (error: AxiosError) => {
   const message = String((error.response?.data as any)?.message || '').toLowerCase();
+  const hasToken = !!localStorage.getItem('auth_token');
   return (
-    error.response?.status === 401 &&
-    (
-      message.includes('invalid or expired token') ||
-      message.includes('invalid token') ||
-      message.includes('token expired') ||
-      message.includes('no token provided') ||
-      message.includes('unauthorized')
-    )
+    (error.response?.status === 401 && !hasToken) ||
+    message.includes('invalid or expired token') ||
+    message.includes('invalid token') ||
+    message.includes('token expired') ||
+    message.includes('jwt expired') ||
+    message.includes('jwt malformed') ||
+    message.includes('no token provided')
   );
 };
 
