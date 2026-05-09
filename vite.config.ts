@@ -42,10 +42,6 @@ export default defineConfig({
             return 'icons';
           }
 
-          if (id.includes('react-router') || id.includes('react-dom') || id.includes('\\react\\') || id.includes('/react/')) {
-            return 'react-vendor';
-          }
-
           return 'vendor';
         },
       },
