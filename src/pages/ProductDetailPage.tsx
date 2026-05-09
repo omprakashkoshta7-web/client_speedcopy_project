@@ -10,7 +10,6 @@ import designService from '../services/design.service';
 import BusinessCardCustomizer, { type BusinessCardCustomization } from '../components/BusinessCardCustomizer';
 import ProductFramesSelector from '../components/ProductFramesSelector';
 import type { Frame } from '../services/design.service';
-import type { PublishedTemplateSummary } from '../services/design.service';
 import { normalizeImageList } from '../utils/image.utils';
 
 type ProductVariant = {
@@ -48,6 +47,7 @@ type ProductRecord = {
   description?: string;
   flowType?: 'shopping' | 'gifting' | 'printing' | string;
   images?: string[];
+  imageUrl?: string;
   thumbnail?: string;
   image?: string;
   category?: ProductCategory | string;

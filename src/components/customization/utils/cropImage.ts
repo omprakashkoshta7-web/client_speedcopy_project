@@ -8,20 +8,15 @@ interface PixelCrop {
   height: number;
 }
 
-interface CanvasImageSource {
-  width: number;
-  height: number;
-}
-
 export const getCroppedImg = (
   imageSrc: string, 
   pixelCrop: PixelCrop, 
   rotation: number = 0
 ): Promise<string> => {
-  const createImage = (url: string): Promise<CanvasImageSource> =>
+  const createImage = (url: string): Promise<HTMLImageElement> =>
     new Promise((resolve, reject) => {
       const image = new window.Image();
-      image.addEventListener('load', () => resolve(image as CanvasImageSource));
+      image.addEventListener('load', () => resolve(image));
       image.addEventListener('error', error => reject(error));
       image.setAttribute('crossOrigin', 'anonymous');
       image.src = url;
@@ -45,7 +40,7 @@ export const getCroppedImg = (
     ctx.rotate((rotation * Math.PI) / 180);
     ctx.translate(-safeArea / 2, -safeArea / 2);
     ctx.drawImage(
-      image as CanvasImageSource,
+      image,
       (safeArea - image.width) / 2,
       (safeArea - image.height) / 2
     );

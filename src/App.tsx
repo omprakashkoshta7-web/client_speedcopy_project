@@ -103,6 +103,7 @@ const CartPage = lazy(() => import('./pages/CartPage'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage'));
 const ContactSalesPage = lazy(() => import('./pages/ContactSalesPage'));
 const ProductListPage = lazy(() => import('./pages/ProductListPage'));
+
 const DesignEditorPage = lazy(() => import('./pages/DesignEditorPage'));
 const SimpleFrameEditorPage = lazy(() => import('./pages/SimpleFrameEditorPage'));
 const FrameEditorTestPage = lazy(() => import('./pages/FrameEditorTestPage'));

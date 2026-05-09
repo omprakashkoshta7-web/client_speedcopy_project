@@ -5,7 +5,7 @@ interface SlotToolbarProps {
   onAction?: (action: string) => void;
 }
 
-const SlotToolbar: React.FC<SlotToolbarProps> = ({ slot, onAction }) => {
+const SlotToolbar: React.FC<SlotToolbarProps> = () => {
   return null;
 };
 

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import designService, { type PublishedTemplateSummary } from '../services/design.service';
-import { normalizeImageUrl, getPlaceholderImage } from '../utils/image.utils';
+import { normalizeImageUrl } from '../utils/image.utils';
 
 const TemplateGalleryPage: React.FC = () => {
   const navigate = useNavigate();

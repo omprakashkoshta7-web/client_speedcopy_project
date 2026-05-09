@@ -1,7 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
-import Cropper from 'react-easy-crop';
-import Slider from '@mui/material/Slider';
-import Button from '@mui/material/Button';
+import React, { useState, useCallback } from 'react';
 import { getCroppedImg } from './utils/cropImage';
 
 interface ImageEditorProps {
@@ -14,55 +11,74 @@ const ImageEditor: React.FC<ImageEditorProps> = ({ imageSrc, onSave, onCancel })
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const onCropComplete = useCallback((_, croppedAreaPixels) => {
-    setCroppedAreaPixels(croppedAreaPixels);
-  }, []);
+  const [croppedAreaPixels] = useState({ x: 0, y: 0, width: 800, height: 600 });
 
   const handleSave = useCallback(async () => {
-    if (!croppedAreaPixels) return;
     const croppedImage = await getCroppedImg(imageSrc, croppedAreaPixels, rotation);
     onSave(croppedImage);
   }, [croppedAreaPixels, imageSrc, rotation, onSave]);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: 400, background: '#333' }}>
-      <Cropper
-        image={imageSrc}
-        crop={crop}
-        zoom={zoom}
-        rotation={rotation}
-        aspect={4 / 3}
-        onCropChange={setCrop}
-        onZoomChange={setZoom}
-        onRotationChange={setRotation}
-        onCropComplete={onCropComplete}
-      />
-      <div style={{ marginTop: 16 }}>
+    <div style={{ width: '100%', background: '#333', padding: 16, borderRadius: 12 }}>
+      <div style={{ height: 320, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <img
+          src={imageSrc}
+          alt="Crop preview"
+          style={{
+            maxWidth: '100%',
+            maxHeight: '100%',
+            transform: `translate(${crop.x}px, ${crop.y}px) scale(${zoom}) rotate(${rotation}deg)`,
+            transition: 'transform 120ms ease',
+          }}
+        />
+      </div>
+      <div style={{ marginTop: 16, color: '#fff' }}>
         <label>Zoom</label>
-        <Slider
+        <input
+          type="range"
           value={zoom}
           min={1}
           max={3}
           step={0.1}
-          onChange={(_, value) => setZoom(value as number)}
+          onChange={(event) => setZoom(Number(event.target.value))}
+          style={{ width: '100%' }}
         />
         <label>Rotate</label>
-        <Slider
+        <input
+          type="range"
           value={rotation}
           min={0}
           max={360}
           step={1}
-          onChange={(_, value) => setRotation(value as number)}
+          onChange={(event) => setRotation(Number(event.target.value))}
+          style={{ width: '100%' }}
         />
-        <Button variant="contained" color="primary" onClick={handleSave} style={{ marginRight: 8 }}>
+        <label>Move X</label>
+        <input
+          type="range"
+          value={crop.x}
+          min={-200}
+          max={200}
+          step={1}
+          onChange={(event) => setCrop((prev) => ({ ...prev, x: Number(event.target.value) }))}
+          style={{ width: '100%' }}
+        />
+        <label>Move Y</label>
+        <input
+          type="range"
+          value={crop.y}
+          min={-200}
+          max={200}
+          step={1}
+          onChange={(event) => setCrop((prev) => ({ ...prev, y: Number(event.target.value) }))}
+          style={{ width: '100%' }}
+        />
+        <button type="button" onClick={handleSave} style={{ marginRight: 8, padding: '8px 16px' }}>
           Save
-        </Button>
-        <Button variant="outlined" onClick={onCancel}>
+        </button>
+        <button type="button" onClick={onCancel} style={{ padding: '8px 16px' }}>
           Cancel
-        </Button>
+        </button>
       </div>
     </div>
   );
