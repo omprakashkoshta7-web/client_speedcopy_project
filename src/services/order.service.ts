@@ -191,6 +191,17 @@ class OrderService {
     return { items: [] };
   }
 
+  private parseLocalArray(key: string) {
+    try {
+      const raw = localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      localStorage.removeItem(key);
+      return [];
+    }
+  }
+
   // ============================================
   // Cart Methods (Existing)
   // ============================================
@@ -206,7 +217,12 @@ class OrderService {
       
       // Fallback to localStorage
       const localCart = localStorage.getItem('speedcopy_cart');
-      return this.wrapSuccess(this.normalizeLocalCart(localCart ? JSON.parse(localCart) : null));
+      try {
+        return this.wrapSuccess(this.normalizeLocalCart(localCart ? JSON.parse(localCart) : null));
+      } catch {
+        localStorage.removeItem('speedcopy_cart');
+        return this.wrapSuccess({ items: [] });
+      }
     }
   }
 
@@ -237,7 +253,12 @@ class OrderService {
       
       // Fallback to localStorage
       const localCart = localStorage.getItem('speedcopy_cart');
-      const cart = this.normalizeLocalCart(localCart ? JSON.parse(localCart) : null);
+      let cart = this.normalizeLocalCart(null);
+      try {
+        cart = this.normalizeLocalCart(localCart ? JSON.parse(localCart) : null);
+      } catch {
+        localStorage.removeItem('speedcopy_cart');
+      }
       
       cart.items.push({ ...data, _id: `cart_${Date.now()}` });
       localStorage.setItem('speedcopy_cart', JSON.stringify(cart));
@@ -388,8 +409,7 @@ class OrderService {
       if (!this.isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
-      const localOrders = localStorage.getItem('speedcopy_orders');
-      const orders = localOrders ? JSON.parse(localOrders) : [];
+      const orders = this.parseLocalArray('speedcopy_orders');
       
       return this.wrapSuccess({
         orders,
@@ -419,8 +439,7 @@ class OrderService {
       if (!this.isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
-      const localOrders = localStorage.getItem('speedcopy_orders');
-      const orders = localOrders ? JSON.parse(localOrders) : [];
+      const orders = this.parseLocalArray('speedcopy_orders');
       const order = orders.find((o: Order) => o._id === orderId);
       
       if (order) {
@@ -447,8 +466,7 @@ class OrderService {
       if (!this.isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
-      const localOrders = localStorage.getItem('speedcopy_orders');
-      const orders: Order[] = localOrders ? JSON.parse(localOrders) : [];
+      const orders: Order[] = this.parseLocalArray('speedcopy_orders');
       
       const summary: OrderSummary = {
         total_orders: orders.length,

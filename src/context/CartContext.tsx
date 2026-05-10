@@ -21,10 +21,23 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+const normalizeCartItems = (value: unknown): CartItem[] => {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === 'object' && Array.isArray((value as { items?: unknown }).items)) {
+    return (value as { items: CartItem[] }).items;
+  }
+  return [];
+};
+
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [cart, setCart] = useState<CartItem[]>(() => {
-    const savedCart = localStorage.getItem('speedcopy_cart');
-    return savedCart ? JSON.parse(savedCart) : [];
+    try {
+      const savedCart = localStorage.getItem('speedcopy_cart');
+      return savedCart ? normalizeCartItems(JSON.parse(savedCart)) : [];
+    } catch {
+      localStorage.removeItem('speedcopy_cart');
+      return [];
+    }
   });
 
   useEffect(() => {
@@ -61,13 +74,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCart([]);
   };
 
-  const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
-  const cartTotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
+  const safeCart = normalizeCartItems(cart);
+  const cartCount = safeCart.reduce((total, item) => total + (Number(item.quantity) || 0), 0);
+  const cartTotal = safeCart.reduce((total, item) => total + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0);
 
   return (
     <CartContext.Provider
       value={{
-        cart,
+        cart: safeCart,
         addToCart,
         removeFromCart,
         updateQuantity,

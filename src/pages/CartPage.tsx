@@ -73,6 +73,17 @@ const findStoredFileMatch = (storedFiles: any[], configFile: any) => {
   });
 };
 
+const parseStoredCartItems = () => {
+  try {
+    const localCart = JSON.parse(localStorage.getItem('speedcopy_cart') || '{"items":[]}');
+    if (Array.isArray(localCart)) return localCart;
+    if (Array.isArray(localCart?.items)) return localCart.items;
+  } catch {
+    localStorage.removeItem('speedcopy_cart');
+  }
+  return [];
+};
+
 const CartItemImage: React.FC<{ item: CartUiItem }> = ({ item }) => {
   const [hasError, setHasError] = useState(false);
   const showImage = !hasError && isRenderableImageSource(item.image);
@@ -148,13 +159,12 @@ const CartPage: React.FC = () => {
           : productService.getProductsByFlowType('shopping', { limit: 4 }),
       ]);
 
-      const apiItems = cartResponse?.data?.items || cartResponse?.items || [];
-      const localCart = JSON.parse(localStorage.getItem('speedcopy_cart') || '{"items":[]}');
-      const localItems = Array.isArray(localCart)
-        ? localCart
-        : Array.isArray(localCart?.items)
-          ? localCart.items
+      const apiItems = Array.isArray(cartResponse?.data?.items)
+        ? cartResponse.data.items
+        : Array.isArray(cartResponse?.items)
+          ? cartResponse.items
           : [];
+      const localItems = parseStoredCartItems();
       const existingIds = new Set(apiItems.map((item: any) => String(item._id || item.item_id || item.id || '')));
       const rawItems = [
         ...apiItems,

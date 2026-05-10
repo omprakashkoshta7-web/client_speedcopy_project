@@ -140,7 +140,7 @@ const OrdersPage: React.FC = () => {
 
   const filtered = orders.filter(o => {
     const matchSearch = o.orderNumber.toLowerCase().includes(search.toLowerCase()) ||
-      o.items.some(item => item.productName?.toLowerCase().includes(search.toLowerCase()));
+      (Array.isArray(o.items) ? o.items : []).some(item => item.productName?.toLowerCase().includes(search.toLowerCase()));
     return matchSearch;
   });
 
@@ -259,8 +259,9 @@ const OrdersPage: React.FC = () => {
           ) : (
             filtered.map(order => {
               const statusColors = getStatusColor(order.status);
-              const firstItem = order.items[0];
-              const itemCount = order.items.length;
+              const orderItems = Array.isArray(order.items) ? order.items : [];
+              const firstItem = orderItems[0];
+              const itemCount = orderItems.length;
               
               return (
                 <div
@@ -300,11 +301,11 @@ const OrdersPage: React.FC = () => {
                       </div>
 
                       <h3 className="font-bold text-gray-900 mt-2 mb-1 leading-snug" style={{ fontSize: '15px' }}>
-                        {firstItem.productName || 'Print Order'}
+                        {firstItem?.productName || 'Print Order'}
                         {itemCount > 1 && ` +${itemCount - 1} more`}
                       </h3>
                       <p style={{ fontSize: '12px', color: '#9ca3af' }}>
-                        {itemCount} item{itemCount > 1 ? 's' : ''} • Qty: {order.items.reduce((sum, item) => sum + item.quantity, 0)}
+                        {itemCount} item{itemCount > 1 ? 's' : ''} • Qty: {orderItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)}
                       </p>
                     </div>
 
