@@ -30,19 +30,19 @@ const Navbar: React.FC = () => {
             className="flex-1 flex items-center justify-between px-4 sm:px-5 h-16 sm:h-18 bg-white"
             style={{ borderRadius: '14px', boxShadow: '0 1px 6px rgba(0,0,0,0.08)' }}
           >
-            {/* Logo */}
-            <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
-              <img
-                src="/ChatGPT Image Apr 16, 2026, 03_06_38 PM.png"
-                alt="speedcopy logo"
-                style={{
-                  width: '190px',
-                  height: 'auto',
-                  objectFit: 'cover',
-                  objectPosition: 'center 8%',
-                }}
-              />
-            </div>
+           {/* Logo */}
+           <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
+             <img
+               src="/ChatGPT Image Apr 16, 2026, 03_06_38 PM.png"
+               alt="speedcopy logo"
+               style={{
+                 width: '160px',
+                 height: 'auto',
+                 objectFit: 'cover',
+                 objectPosition: 'center 8%',
+               }}
+             />
+           </div>
 
             {/* Right buttons */}
             <div className="flex items-center gap-1">

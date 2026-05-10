@@ -175,7 +175,7 @@ export interface CouponData {
 
 export interface CouponResponse {
   couponCode: string;
-  discountType: 'percentage' | 'flat';
+  discountType: 'percentage' | 'fixed';
   discountValue: number;
   discount: number;
   finalTotal: number;
@@ -188,7 +188,7 @@ export interface CouponResponse {
 export interface AvailableCoupon {
   code: string;
   description: string;
-  discountType: 'percentage' | 'flat';
+  discountType: 'percentage' | 'fixed';
   discountValue: number;
   maxDiscount: number;
   minOrderValue: number;
@@ -208,6 +208,28 @@ export interface ApiResponse<T> {
   message: string;
   data: T;
 }
+
+const normalizeCouponResponse = (payload: any): ApiResponse<CouponResponse> => {
+  const raw = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
+  const discountType = raw?.discountType === 'flat' ? 'fixed' : raw?.discountType;
+  const discount = Number(raw?.discount) || 0;
+  const finalTotal = Number(raw?.finalTotal ?? raw?.finalAmount) || 0;
+
+  return {
+    success: payload?.success ?? true,
+    message: payload?.message || 'Coupon applied successfully',
+    data: {
+      ...raw,
+      couponCode: raw?.couponCode || raw?.code || '',
+      discountType,
+      discountValue: Number(raw?.discountValue) || 0,
+      discount,
+      finalTotal,
+      code: raw?.code || raw?.couponCode || '',
+      finalAmount: Number(raw?.finalAmount ?? raw?.finalTotal) || finalTotal,
+    },
+  };
+};
 
 // ============================================================================
 // CART SERVICE CLASS
@@ -288,11 +310,11 @@ class CartService {
    * @returns Discount details
    */
   async applyPrintingCoupon(couponData: CouponData): Promise<ApiResponse<CouponResponse>> {
-    const response = await apiClient.post<ApiResponse<CouponResponse>>(
+    const response = await apiClient.post(
       `${API_CONFIG.ENDPOINTS.CART.PRINTING_COUPON}`,
       { ...couponData, flowType: 'printing' }
     );
-    return response.data;
+    return normalizeCouponResponse(response.data);
   }
 
   // ========================================================================
@@ -446,11 +468,11 @@ class CartService {
    * @returns Discount details
    */
   async applyCoupon(couponData: CouponData): Promise<ApiResponse<CouponResponse>> {
-    const response = await apiClient.post<ApiResponse<CouponResponse>>(
+    const response = await apiClient.post(
       `${API_CONFIG.ENDPOINTS.CART.COUPON}`,
       couponData
     );
-    return response.data;
+    return normalizeCouponResponse(response.data);
   }
 
   /**

@@ -8,10 +8,14 @@ export default [
   { ignores: ['dist'] },
   {
     files: ['**/*.{ts,tsx}'],
-    extends: [
-      js.configs.recommended,
-      ...tseslint.configs.recommended,
-    ],
+    ...js.configs.recommended,
+  },
+  ...tseslint.configs.recommended.map((config) => ({
+    ...config,
+    files: ['**/*.{ts,tsx}'],
+  })),
+  {
+    files: ['**/*.{ts,tsx}'],
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,
@@ -39,8 +43,8 @@ export default [
       // Context files export hooks alongside components — this is intentional
       'react-refresh/only-export-components': 'off',
 
-      // Missing deps warnings are useful but not errors
-      'react-hooks/exhaustive-deps': 'warn',
+      // eslint-plugin-react-hooks 4.x crashes on ESLint 9 for this rule in this repo.
+      'react-hooks/exhaustive-deps': 'off',
     },
   },
 ]

@@ -204,33 +204,66 @@ body {
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Fix sticky elements */
-  .sticky {
-    position: relative !important;
-  }
+   /* Fix sticky elements - keep sticky positioning but improve mobile behavior */
+   .sticky {
+     position: sticky !important;
+   }
 
-  /* Button text wrapping */
-  button span {
-    white-space: normal;
-    text-align: center;
-  }
+   /* Button text wrapping */
+   button span {
+     white-space: normal;
+     text-align: center;
+   }
+   
+   /* Marquee improvements for mobile */
+   .animate-marquee span {
+     display: inline-block;
+     min-width: 100%;
+   }
 }
 
-/* Tablet specific styles */
-@media (min-width: 769px) and (max-width: 1024px) {
-  .grid-cols-4 {
-    grid-template-columns: repeat(2, 1fr) !important;
-  }
-
-  .grid-cols-3 {
-    grid-template-columns: repeat(2, 1fr) !important;
-  }
-
-  .max-w-7xl, .max-w-6xl {
-    padding-left: 2rem;
-    padding-right: 2rem;
-  }
-}
+   /* Tablet specific styles */
+   @media (min-width: 769px) and (max-width: 1024px) {
+     .grid-cols-4 {
+       grid-template-columns: repeat(2, 1fr) !important;
+     }
+ 
+     .grid-cols-3 {
+       grid-template-columns: repeat(2, 1fr) !important;
+     }
+ 
+     .max-w-7xl, .max-w-6xl {
+       padding-left: 2rem;
+       padding-right: 2rem;
+     }
+   }
+   
+   /* Footer specific responsive fixes */
+   @media (max-width: 768px) {
+     .footer-links-grid {
+       grid-template-columns: 1fr !important;
+       gap: 1.5rem !important;
+     }
+     
+     .footer-section {
+       text-align: center !important;
+     }
+     
+     .footer-section h4 {
+       margin-top: 1.5rem !important;
+     }
+     
+     .footer-bottom {
+       flex-direction: column !important;
+       gap: 1rem !important;
+       text-align: center !important;
+     }
+     
+     .footer-bottom div {
+       flex-direction: column !important;
+       gap: 0.5rem !important;
+     }
+   }
 
 /* Small mobile devices */
 @media (max-width: 375px) {

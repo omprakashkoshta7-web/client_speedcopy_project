@@ -42,11 +42,11 @@ const CategorySection: React.FC = () => {
                     className="relative rounded-2xl cursor-pointer hover:scale-[1.02] transition-transform duration-200"
                     style={{ background: cat.bg, minHeight: '180px', paddingTop: '100px' }}
                   >
-                    {/* Illustration — overlaps top of card */}
-                    <div className="absolute left-0 right-0 flex items-end justify-center"
-                      style={{ top: '-40px', height: '180px', pointerEvents: 'none' }}>
-                      <Illustration />
-                    </div>
+                     {/* Illustration — overlaps top of card */}
+                     <div className="absolute left-0 right-0 flex items-end justify-center"
+                       style={{ top: '-20px', height: '120px', pointerEvents: 'none' }}>
+                       <Illustration />
+                     </div>
                     {/* Text bottom */}
                     <div className="text-center pb-5 px-4 pt-2">
                       <h3 className="text-white font-bold text-xl">{cat.title}</h3>

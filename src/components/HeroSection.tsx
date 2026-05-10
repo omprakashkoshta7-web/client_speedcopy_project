@@ -18,12 +18,12 @@ const HeroSection: React.FC = () => {
             <p className="text-xs font-bold tracking-[0.2em] uppercase mb-4" style={{ color: '#111111' }}>
               FAST • TRANSPARENT • DELIVERED
             </p>
-            <h1 className="font-bold text-gray-900 leading-tight mb-1" style={{ fontSize: '52px' }}>
-              Print Smarter.
-            </h1>
-            <h1 className="font-bold leading-tight mb-5" style={{ fontSize: '52px', color: '#9ca3af' }}>
-              Delivered Faster.
-            </h1>
+             <h1 className="font-bold text-gray-900 leading-tight mb-1" style={{ fontSize: '36px' }}>
+               Print Smarter.
+             </h1>
+             <h1 className="font-bold leading-tight mb-5" style={{ fontSize: '36px', color: '#9ca3af' }}>
+               Delivered Faster.
+             </h1>
             <p className="text-gray-600 text-base leading-7 mb-6">
               The on-demand printing service that saves you time.
               Upload, customize, and get high-quality prints delivered
@@ -98,8 +98,8 @@ const HeroSection: React.FC = () => {
               </div>
             </div>
 
-            {/* Upload Card */}
-            <div className="bg-white rounded-2xl p-5 shadow-md border border-gray-100" style={{ width: '300px' }}>
+             {/* Upload Card */}
+             <div className="bg-white rounded-2xl p-5 shadow-md border border-gray-100" style={{ width: '100%', maxWidth: '300px' }}>
               <div className="space-y-2 mb-4">
                 <div className="h-2.5 rounded-full w-3/4" style={{ backgroundColor: '#e5e7eb' }}></div>
                 <div className="h-2.5 rounded-full w-1/2" style={{ backgroundColor: '#e5e7eb' }}></div>

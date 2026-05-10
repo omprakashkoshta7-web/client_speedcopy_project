@@ -22,25 +22,25 @@ const Footer: React.FC = () => {
 
   return (
     <footer className="pt-14 pb-8 px-4" style={{ backgroundColor: '#f0f0f0', borderTop: '1px solid #e5e7eb' }}>
-      <div className="max-w-7xl mx-auto">
+       <div className="max-w-7xl mx-auto">
         <div className="rounded-2xl p-8" style={{ backgroundColor: '#f7f8fa', border: '1px solid #e5e7eb' }}>
-        <div className="grid grid-cols-4 gap-10 mb-12">
+        <div className="grid grid-cols-4 gap-10 mb-12 footer-links-grid">
 
-          {/* Brand */}
-          <div>
-            <div className="flex items-center gap-1.5 mb-4">
-              <img
-                src="/ChatGPT Image Apr 16, 2026, 03_06_38 PM.png"
-                alt="speedcopy logo"
-                className="h-7 w-auto"
-                style={{ objectFit: 'contain' }}
-              />
-            </div>
-            <p className="text-base leading-relaxed mb-5" style={{ color: '#6b7280' }}>
-              The fastest way to print your documents online. Delivered to your doorstep with care and precision.
-            </p>
-            {/* Social icons */}
-            <div className="flex items-center gap-2.5">
+           {/* Brand */}
+           <div className="footer-section">
+             <div className="flex items-center gap-1.5 mb-4">
+               <img
+                 src="/ChatGPT Image Apr 16, 2026, 03_06_38 PM.png"
+                 alt="speedcopy logo"
+                 className="h-7 w-auto"
+                 style={{ objectFit: 'contain' }}
+               />
+             </div>
+             <p className="text-base leading-relaxed mb-5" style={{ color: '#6b7280' }}>
+               The fastest way to print your documents online. Delivered to your doorstep with care and precision.
+             </p>
+             {/* Social icons */}
+             <div className="flex items-center gap-2.5">
               {/* Google Play - colorful */}
               <div className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer hover:opacity-80 transition" style={{ backgroundColor: '#f3f4f6' }}>
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none">
@@ -65,65 +65,65 @@ const Footer: React.FC = () => {
             </div>
           </div>
 
-          {/* Product */}
-          <div>
-            <h4 className="font-semibold text-gray-900 mb-5 text-base">Product</h4>
-            <ul className="space-y-3">
-              {Object.entries(productLinks).map(([item, path]) => (
-                <li key={item}>
-                  <button onClick={() => navigate(path)} className="text-base hover:text-gray-800 transition text-left" style={{ color: '#6b7280' }}>{item}</button>
-                </li>
-              ))}
-            </ul>
-          </div>
+           {/* Product */}
+           <div className="footer-section">
+             <h4 className="font-semibold text-gray-900 mb-5 text-base">Product</h4>
+             <ul className="space-y-3">
+               {Object.entries(productLinks).map(([item, path]) => (
+                 <li key={item}>
+                   <button onClick={() => navigate(path)} className="text-base hover:text-gray-800 transition text-left" style={{ color: '#6b7280' }}>{item}</button>
+                 </li>
+               ))}
+             </ul>
+           </div>
 
-          {/* Company */}
-          <div>
-            <h4 className="font-semibold text-gray-900 mb-5 text-base">Company</h4>
-            <ul className="space-y-3">
-              {Object.entries(companyLinks).map(([item, path]) => (
-                <li key={item}>
-                  <button onClick={() => navigate(path)} className="text-base hover:text-gray-800 transition text-left" style={{ color: '#6b7280' }}>{item}</button>
-                </li>
-              ))}
-            </ul>
-          </div>
+           {/* Company */}
+           <div className="footer-section">
+             <h4 className="font-semibold text-gray-900 mb-5 text-base">Company</h4>
+             <ul className="space-y-3">
+               {Object.entries(companyLinks).map(([item, path]) => (
+                 <li key={item}>
+                   <button onClick={() => navigate(path)} className="text-base hover:text-gray-800 transition text-left" style={{ color: '#6b7280' }}>{item}</button>
+                 </li>
+               ))}
+             </ul>
+           </div>
 
-          {/* Newsletter */}
-          <div>
-            <h4 className="font-semibold text-gray-900 mb-2 text-base">Stay in the loop</h4>
-            <p className="text-base mb-5" style={{ color: '#6b7280' }}>
-              Subscribe to our newsletter for tips and exclusive deals.
-            </p>
-            <div className="flex items-center gap-0 bg-white rounded-full border border-gray-200 overflow-hidden pr-1 pl-4 py-1">
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter email"
-                className="flex-1 text-base focus:outline-none bg-transparent"
-                style={{ color: '#374151' }}
-              />
-              <button
-                className="w-9 h-9 text-white rounded-full flex items-center justify-center flex-shrink-0 hover:bg-gray-700 transition"
-                style={{ backgroundColor: '#111111' }}
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
-            </div>
-          </div>
+           {/* Newsletter */}
+           <div className="footer-section">
+             <h4 className="font-semibold text-gray-900 mb-2 text-base">Stay in the loop</h4>
+             <p className="text-base mb-5" style={{ color: '#6b7280' }}>
+               Subscribe to our newsletter for tips and exclusive deals.
+             </p>
+             <div className="flex items-center gap-0 bg-white rounded-full border border-gray-200 overflow-hidden pr-1 pl-4 py-1">
+               <input
+                 type="email"
+                 value={email}
+                 onChange={(e) => setEmail(e.target.value)}
+                 placeholder="Enter email"
+                 className="flex-1 text-base focus:outline-none bg-transparent"
+                 style={{ color: '#374151' }}
+               />
+               <button
+                 className="w-9 h-9 text-white rounded-full flex items-center justify-center flex-shrink-0 hover:bg-gray-700 transition"
+                 style={{ backgroundColor: '#111111' }}
+               >
+                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                 </svg>
+               </button>
+             </div>
+           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="pt-6 flex items-center justify-between" style={{ borderTop: '1px solid #f3f4f6' }}>
-          <p style={{ color: '#9ca3af', fontSize: '13px' }}>© 2023 SpeedCopy Inc. All rights reserved.</p>
-          <div className="flex items-center gap-6">
-            <button onClick={() => navigate('/help')} className="hover:text-gray-600 transition" style={{ color: '#9ca3af', fontSize: '13px' }}>Privacy Policy</button>
-            <button onClick={() => navigate('/help')} className="hover:text-gray-600 transition" style={{ color: '#9ca3af', fontSize: '13px' }}>Terms of Service</button>
-          </div>
-        </div>
+         {/* Bottom bar */}
+         <div className="pt-6 flex items-center justify-between footer-bottom" style={{ borderTop: '1px solid #f3f4f6' }}>
+           <p style={{ color: '#9ca3af', fontSize: '13px' }}>© 2023 SpeedCopy Inc. All rights reserved.</p>
+           <div className="flex items-center gap-6">
+             <button onClick={() => navigate('/help')} className="hover:text-gray-600 transition" style={{ color: '#9ca3af', fontSize: '13px' }}>Privacy Policy</button>
+             <button onClick={() => navigate('/help')} className="hover:text-gray-600 transition" style={{ color: '#9ca3af', fontSize: '13px' }}>Terms of Service</button>
+           </div>
+         </div>
         </div>
       </div>
     </footer>

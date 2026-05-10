@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import PinturaCropModal from './PinturaCropModal';
 import designService, { type CustomizationAsset } from '../../services/design.service';
 
@@ -52,43 +52,25 @@ const ImageSlotEditor: React.FC<ImageSlotEditorProps> = ({
   const [showCropModal, setShowCropModal] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const objectUrlRef = useRef<string | null>(null);
 
-  const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || !e.target.files[0]) return;
-    
-    const file = e.target.files[0];
-    const objectUrl = URL.createObjectURL(file);
-    setPreviewUrl(objectUrl);
-    onChange({ 
-      file, 
-      previewUrl: objectUrl, 
-      transform: { scale: 1, x: 0, y: 0, rotation: 0, zoom: 1 } 
-    });
-  }, [onChange]);
+  useEffect(() => {
+    setPreviewUrl(value?.previewUrl || null);
+  }, [value?.previewUrl]);
 
-  const handleCropSave = useCallback(async (cropped: {
-    dataUrl: string;
-    file: File;
-    width: number;
-    height: number;
-  }) => {
-    setPreviewUrl(cropped.dataUrl);
-    setShowCropModal(false);
-    
-    onChange({
-      file: cropped.file,
-      previewUrl: cropped.dataUrl,
-      width: cropped.width,
-      height: cropped.height,
-      transform: { scale: 1, x: 0, y: 0, rotation: 0, zoom: 1 },
-    });
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    };
+  }, []);
 
-    if (customizationId && onAssetUpload) {
-      await uploadAssetToBackend(cropped.file);
-    }
-  }, [customizationId, onChange, onAssetUpload]);
+  const setLocalPreviewUrl = useCallback((url: string) => {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = url;
+    setPreviewUrl(url);
+  }, []);
 
-  const uploadAssetToBackend = async (file: File) => {
+  const uploadAssetToBackend = useCallback(async (file: File, nextValue: any) => {
     if (!customizationId) return;
     
     setUploading(true);
@@ -104,7 +86,7 @@ const ImageSlotEditor: React.FC<ImageSlotEditorProps> = ({
       if (response.success && response.data) {
         onAssetUpload?.(response.data);
         onChange({
-          ...value,
+          ...nextValue,
           asset: {
             assetId: response.data.assetId,
             originalUrl: response.data.originalUrl,
@@ -118,7 +100,46 @@ const ImageSlotEditor: React.FC<ImageSlotEditorProps> = ({
       setUploading(false);
       setUploadProgress(0);
     }
-  };
+  }, [customizationId, onAssetUpload, onChange]);
+
+  const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || !e.target.files[0]) return;
+    
+    const file = e.target.files[0];
+    const objectUrl = URL.createObjectURL(file);
+    setLocalPreviewUrl(objectUrl);
+    const nextValue = { 
+      file, 
+      previewUrl: objectUrl, 
+      transform: { scale: 1, x: 0, y: 0, rotation: 0, zoom: 1 } 
+    };
+    onChange(nextValue);
+    e.target.value = '';
+  }, [onChange, setLocalPreviewUrl]);
+
+  const handleCropSave = useCallback(async (cropped: {
+    dataUrl: string;
+    file?: File;
+    width: number;
+    height: number;
+  }) => {
+    setLocalPreviewUrl(cropped.dataUrl);
+    setShowCropModal(false);
+
+    const nextValue = {
+      file: cropped.file,
+      previewUrl: cropped.dataUrl,
+      width: cropped.width,
+      height: cropped.height,
+      transform: { scale: 1, x: 0, y: 0, rotation: 0, zoom: 1 },
+    };
+
+    onChange(nextValue);
+
+    if (cropped.file && customizationId && onAssetUpload) {
+      await uploadAssetToBackend(cropped.file, nextValue);
+    }
+  }, [customizationId, onAssetUpload, onChange, setLocalPreviewUrl, uploadAssetToBackend]);
 
   const aspectRatio = slot.geometry?.width && slot.geometry?.height
     ? slot.geometry.width / slot.geometry.height

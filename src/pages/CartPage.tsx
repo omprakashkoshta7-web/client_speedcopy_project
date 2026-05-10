@@ -357,6 +357,7 @@ const CartPage: React.FC = () => {
     try {
       await orderService.updateCartItem(id, newQty);
       setItems((prev) => prev.map((item) => (item.id === id ? { ...item, qty: newQty } : item)));
+      setAppliedCoupon(null);
     } catch (err) {
       console.error('Failed to update quantity:', err);
     }
@@ -366,6 +367,7 @@ const CartPage: React.FC = () => {
     try {
       await orderService.removeCartItem(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
+      setAppliedCoupon(null);
     } catch (err) {
       console.error('Failed to remove item:', err);
     }
@@ -374,7 +376,9 @@ const CartPage: React.FC = () => {
   const subtotal = useMemo(() => items.reduce((sum, item) => sum + item.price * item.qty, 0), [items]);
   const taxes = 0;
   const couponDiscount = appliedCoupon?.discount ?? 0;
-  const total = subtotal + taxes - couponDiscount;
+  const total = appliedCoupon && typeof appliedCoupon.finalTotal === 'number'
+    ? appliedCoupon.finalTotal + taxes
+    : subtotal + taxes - couponDiscount;
   const emptyActionRoute = isGiftingFlow ? '/products?flow=gifting' : '/shopping';
 
   if (!isAuthenticated) {

@@ -184,6 +184,14 @@ const ProductDetailPage: React.FC = () => {
     flowType === 'gifting' && Boolean(product?.customization?.premium_design_available);
   const supportsBlankDesign =
     flowType === 'gifting' && Boolean(product?.customization?.start_design_available);
+  const canCustomizeProduct =
+    flowType === 'gifting' &&
+    Boolean(
+      product?.customization?.requires_design ||
+      product?.customization?.premium_design_available ||
+      product?.customization?.start_design_available ||
+      product?.customization?.design_mode
+    );
   const highlights = (product?.highlights || []).filter(Boolean);
   const featureCards = highlights.slice(0, 2);
   const specEntries = [
@@ -453,6 +461,7 @@ const ProductDetailPage: React.FC = () => {
           {/* RIGHT — product info */}
           <div className="pt-2">
            {/* Customize Now Button */}
+            {canCustomizeProduct && (
              <button
                className="mb-4 px-6 py-2.5 rounded-full text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition"
                onClick={async () => {
@@ -483,6 +492,7 @@ const ProductDetailPage: React.FC = () => {
              >
                Customize Now
              </button>
+            )}
             {/* Name, Wishlist and Share Buttons */}
             <div className="flex items-start justify-between gap-3 mb-3">
               <h1 className="font-semibold text-gray-900 leading-tight flex-1" style={{ fontSize: '28px' }}>

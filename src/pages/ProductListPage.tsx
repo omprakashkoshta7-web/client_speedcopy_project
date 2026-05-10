@@ -598,8 +598,8 @@ const ProductListPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Category Cards for business printing (instead of tabs) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+         {/* Category Cards for business printing (instead of tabs) */}
+             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
               {/* All Products Card */}
               <div
                 className="bg-white rounded-2xl overflow-hidden cursor-pointer hover:shadow-lg transition-all duration-300 hover:scale-105"
@@ -607,10 +607,10 @@ const ProductListPage: React.FC = () => {
                 onClick={() => setActiveTab('All Products')}
               >
                 {/* Image area */}
-                <div
-                  className="relative flex items-center justify-center"
-                  style={{ height: '240px', backgroundColor: '#f8f9fa' }}
-                >
+                 <div
+                   className="relative flex items-center justify-center"
+                   style={{ height: '180px', backgroundColor: '#f8f9fa' }}
+                 >
                   <div className="text-center">
                     <div className="text-6xl mb-4">🎯</div>
                     <div className="text-lg font-bold text-gray-800">ALL PRODUCTS</div>
@@ -887,7 +887,7 @@ const ProductListPage: React.FC = () => {
               </div>
 
               {/* Products Grid for business printing */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-8">
+           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
               {loading ? (
                 Array.from({ length: 8 }).map((_, i) => (
                   <div key={i} className="bg-white rounded-2xl overflow-hidden animate-pulse" style={{ boxShadow: '0 1px 6px rgba(0,0,0,0.06)' }}>
