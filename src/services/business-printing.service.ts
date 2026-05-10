@@ -1,5 +1,6 @@
 import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
+import { isRouteNotFoundError, wrapSuccess } from './api-response.utils';
 
 // ============================================
 // TypeScript Interfaces - Match Backend Schema
@@ -122,23 +123,6 @@ export interface UploadedFile {
  * Implements all 9 Business Printing APIs with fallback support
  */
 class BusinessPrintingService {
-  private isNotFoundError(error: any) {
-    return error?.response?.status === 404;
-  }
-
-  private isRouteNotFoundError(error: any) {
-    return this.isNotFoundError(error) && 
-           error?.response?.data?.message === 'Route not found';
-  }
-
-  private wrapSuccess(data: any, message?: string) {
-    return { 
-      success: true, 
-      data,
-      ...(message && { message })
-    };
-  }
-
   // ============================================
   // 1. Home & Types (2 APIs)
   // ============================================
@@ -156,10 +140,10 @@ class BusinessPrintingService {
     } catch (error) {
       console.warn('⚠️ Business printing home API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback data
-      return this.wrapSuccess({
+      return wrapSuccess({
         sections: [
           {
             id: 'business_printing',
@@ -189,11 +173,11 @@ class BusinessPrintingService {
     } catch (error) {
       console.warn('⚠️ Business printing types API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage or empty array
       const cached = localStorage.getItem('speedcopy_business_types');
-      return this.wrapSuccess(cached ? JSON.parse(cached) : []);
+      return wrapSuccess(cached ? JSON.parse(cached) : []);
     }
   }
 
@@ -219,9 +203,9 @@ class BusinessPrintingService {
     } catch (error) {
       console.warn('⚠️ Business products API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
-      return this.wrapSuccess({
+      return wrapSuccess({
         products: [],
         meta: {
           page: params?.page || 1,
@@ -246,7 +230,7 @@ class BusinessPrintingService {
     } catch (error) {
       console.warn('⚠️ Get business product failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       throw new Error('Business product not found');
     }
@@ -285,12 +269,12 @@ class BusinessPrintingService {
     } catch (error) {
       console.warn('⚠️ Get business print config failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
       const cached = localStorage.getItem(`speedcopy_business_config_${configId}`);
       if (cached) {
-        return this.wrapSuccess(JSON.parse(cached));
+        return wrapSuccess(JSON.parse(cached));
       }
       
       throw new Error('Business print configuration not found');
@@ -314,11 +298,11 @@ class BusinessPrintingService {
     } catch (error) {
       console.warn('⚠️ Get uploaded files API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
       const cached = localStorage.getItem('speedcopy_uploaded_files');
-      return this.wrapSuccess(cached ? JSON.parse(cached) : []);
+      return wrapSuccess(cached ? JSON.parse(cached) : []);
     }
   }
 
@@ -366,10 +350,10 @@ class BusinessPrintingService {
     } catch (error) {
       console.warn('⚠️ Service packages API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback data
-      return this.wrapSuccess([
+      return wrapSuccess([
         {
           id: 'standard',
           name: 'Standard',
@@ -429,10 +413,10 @@ class BusinessPrintingService {
     } catch (error) {
       console.warn('⚠️ Pickup locations API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to empty array
-      return this.wrapSuccess([]);
+      return wrapSuccess([]);
     }
   }
 
@@ -449,9 +433,9 @@ class BusinessPrintingService {
     } catch (error) {
       console.warn('⚠️ Business printing categories API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
-      return this.wrapSuccess([]);
+      return wrapSuccess([]);
     }
   }
 

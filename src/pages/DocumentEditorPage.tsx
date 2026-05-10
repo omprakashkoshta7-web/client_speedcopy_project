@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { fabric } from 'fabric';
 import { ArrowLeft, Type, Image as ImageIcon, Download, Trash2, Plus, Minus, ChevronLeft, ChevronRight, FilePlus, Upload } from 'lucide-react';
 import fileStorageService from '../services/fileStorage.service';
+import UploadReadyActions from '../components/UploadReadyActions';
 
 const DocumentEditorPage: React.FC = () => {
   const navigate = useNavigate();
@@ -624,20 +625,10 @@ const DocumentEditorPage: React.FC = () => {
               onChange={handleReadyFileUpload}
               className="hidden"
             />
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowUploadModal(false)}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => readyFileInputRef.current?.click()}
-                className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 font-semibold"
-              >
-                Choose Files
-              </button>
-            </div>
+            <UploadReadyActions
+              onCancel={() => setShowUploadModal(false)}
+              onChoose={() => readyFileInputRef.current?.click()}
+            />
           </div>
         </div>
       )}

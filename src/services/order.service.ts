@@ -1,5 +1,6 @@
-  import apiClient from './api.service';
+import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
+import { isRouteNotFoundError, wrapSuccess } from './api-response.utils';
 
 // ============================================
 // TypeScript Interfaces - Match Backend Schema
@@ -163,23 +164,6 @@ export interface UpdateBeforeProductionData {
  * Implements all 12 Order Management APIs with fallback support
  */
 class OrderService {
-  private isNotFoundError(error: any) {
-    return error?.response?.status === 404;
-  }
-
-  private isRouteNotFoundError(error: any) {
-    return this.isNotFoundError(error) && 
-           error?.response?.data?.message === 'Route not found';
-  }
-
-  private wrapSuccess(data: any, message?: string) {
-    return { 
-      success: true, 
-      data,
-      ...(message && { message })
-    };
-  }
-
   private normalizeLocalCart(value: any) {
     if (Array.isArray(value)) return { items: value };
     if (value && typeof value === 'object') {
@@ -218,10 +202,10 @@ class OrderService {
       // Fallback to localStorage
       const localCart = localStorage.getItem('speedcopy_cart');
       try {
-        return this.wrapSuccess(this.normalizeLocalCart(localCart ? JSON.parse(localCart) : null));
+        return wrapSuccess(this.normalizeLocalCart(localCart ? JSON.parse(localCart) : null));
       } catch {
         localStorage.removeItem('speedcopy_cart');
-        return this.wrapSuccess({ items: [] });
+        return wrapSuccess({ items: [] });
       }
     }
   }
@@ -263,7 +247,7 @@ class OrderService {
       cart.items.push({ ...data, _id: `cart_${Date.now()}` });
       localStorage.setItem('speedcopy_cart', JSON.stringify(cart));
       
-      return this.wrapSuccess(cart, 'Added to cart (offline mode)');
+      return wrapSuccess(cart, 'Added to cart (offline mode)');
     }
   }
 
@@ -337,7 +321,7 @@ class OrderService {
     } catch (error) {
       console.warn('⚠️ Printing order API failed, using general order endpoint:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to general order endpoint
       return this.createOrder(data);
@@ -357,7 +341,7 @@ class OrderService {
     } catch (error) {
       console.warn('⚠️ Gifting order API failed, using general order endpoint:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to general order endpoint
       return this.createOrder(data);
@@ -377,7 +361,7 @@ class OrderService {
     } catch (error) {
       console.warn('⚠️ Shopping order API failed, using general order endpoint:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to general order endpoint
       return this.createOrder(data);
@@ -406,12 +390,12 @@ class OrderService {
     } catch (error) {
       console.warn('⚠️ My orders API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
       const orders = this.parseLocalArray('speedcopy_orders');
       
-      return this.wrapSuccess({
+      return wrapSuccess({
         orders,
         meta: {
           page: params?.page || 1,
@@ -436,14 +420,14 @@ class OrderService {
     } catch (error) {
       console.warn('⚠️ Get order by ID failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
       const orders = this.parseLocalArray('speedcopy_orders');
       const order = orders.find((o: Order) => o._id === orderId);
       
       if (order) {
-        return this.wrapSuccess(order);
+        return wrapSuccess(order);
       }
       
       throw new Error('Order not found');
@@ -463,7 +447,7 @@ class OrderService {
     } catch (error) {
       console.warn('⚠️ Order summary API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
       const orders: Order[] = this.parseLocalArray('speedcopy_orders');
@@ -480,7 +464,7 @@ class OrderService {
         recent_orders: orders.slice(0, 5)
       };
       
-      return this.wrapSuccess(summary);
+      return wrapSuccess(summary);
     }
   }
 
@@ -501,7 +485,7 @@ class OrderService {
     } catch (error) {
       console.warn('⚠️ Track order API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback - get order by ID and construct tracking view
       const orderResponse = await this.getOrderById(orderId);
@@ -521,7 +505,7 @@ class OrderService {
         updatedAt: order.updatedAt
       };
       
-      return this.wrapSuccess(trackingView);
+      return wrapSuccess(trackingView);
     }
   }
 
@@ -542,11 +526,11 @@ class OrderService {
     } catch (error) {
       console.warn('⚠️ Get edit window API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback - get order and return edit window
       const orderResponse = await this.getOrderById(orderId);
-      return this.wrapSuccess(orderResponse.data.editWindow);
+      return wrapSuccess(orderResponse.data.editWindow);
     }
   }
 

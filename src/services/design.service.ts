@@ -1,6 +1,7 @@
 import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
 import { normalizeImageUrl } from '../utils/image.utils';
+import { isRouteNotFoundError, wrapSuccess } from './api-response.utils';
 
 // Template interface matching backend schema
 export interface DesignTemplate {
@@ -331,19 +332,6 @@ interface CreateCustomizationData {
  * Implements all 9 Premium Design APIs with fallback support
  */
 class DesignService {
-  private isNotFoundError(error: any) {
-    return error?.response?.status === 404;
-  }
-
-  private isRouteNotFoundError(error: any) {
-    return this.isNotFoundError(error) && 
-           error?.response?.data?.message === 'Route not found';
-  }
-
-  private wrapSuccess(data: any) {
-    return { success: true, data };
-  }
-
   private normalizeTemplateSummary(template: PublishedTemplateSummary): PublishedTemplateSummary {
     return {
       ...template,
@@ -400,7 +388,7 @@ class DesignService {
     } catch (error) {
       console.warn('⚠️ Premium templates API failed, using fallback...', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to regular templates with premium filter
       try {
@@ -410,7 +398,7 @@ class DesignService {
         return fallbackResponse.data;
       } catch (fallbackError) {
         console.warn('⚠️ Fallback also failed, returning empty array');
-        return this.wrapSuccess([]);
+        return wrapSuccess([]);
       }
     }
   }
@@ -433,10 +421,10 @@ class DesignService {
     } catch (error) {
       console.warn('⚠️ Templates API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Return empty array as fallback
-      return this.wrapSuccess([]);
+      return wrapSuccess([]);
     }
   }
 
@@ -453,7 +441,7 @@ class DesignService {
     } catch (error) {
       console.warn('⚠️ Template creation failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback: Create a basic design structure
       const fallbackDesign: SavedDesign = {
@@ -492,7 +480,7 @@ class DesignService {
     } catch (error) {
       console.warn('⚠️ Blank design creation failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback: Create a basic blank design structure
       const fallbackDesign: SavedDesign = {
@@ -536,7 +524,7 @@ class DesignService {
     } catch (error) {
       console.warn('⚠️ Design save failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback: Save to localStorage
       const designId = `design_${Date.now()}`;
@@ -587,7 +575,7 @@ class DesignService {
     } catch (error) {
       console.warn('⚠️ My designs API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback: Get from localStorage
       const savedDesigns = JSON.parse(localStorage.getItem('speedcopy_saved_designs') || '[]');
@@ -603,7 +591,7 @@ class DesignService {
         filteredDesigns = filteredDesigns.filter((d: SavedDesign) => d.isSaved === true);
       }
       
-      return this.wrapSuccess(filteredDesigns);
+      return wrapSuccess(filteredDesigns);
     }
   }
 
@@ -620,14 +608,14 @@ class DesignService {
     } catch (error) {
       console.warn('⚠️ Get design by ID failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback: Search in localStorage
       const savedDesigns = JSON.parse(localStorage.getItem('speedcopy_saved_designs') || '[]');
       const design = savedDesigns.find((d: SavedDesign) => d._id === designId);
       
       if (design) {
-        return this.wrapSuccess(design);
+        return wrapSuccess(design);
       }
       
       throw new Error('Design not found');
@@ -647,7 +635,7 @@ class DesignService {
     } catch (error) {
       console.warn('⚠️ Design update failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback: Update in localStorage
       const savedDesigns = JSON.parse(localStorage.getItem('speedcopy_saved_designs') || '[]');
@@ -685,7 +673,7 @@ class DesignService {
     } catch (error) {
       console.warn('⚠️ Design approval failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback: Mark as approved in localStorage
       const savedDesigns = JSON.parse(localStorage.getItem('speedcopy_saved_designs') || '[]');

@@ -1,16 +1,8 @@
 import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
+import { isNotFoundError, isRouteNotFoundError, wrapSuccess } from './api-response.utils';
 
 class FinanceService {
-  private isNotFoundError(error: any) {
-    return error?.response?.status === 404;
-  }
-
-  private isRouteNotFoundError(error: any) {
-    return this.isNotFoundError(error)
-      && error?.response?.data?.message === 'Route not found';
-  }
-
   private async getWalletBundle() {
     const response = await apiClient.get('/api/app/wallet');
     return response.data;
@@ -18,13 +10,6 @@ class FinanceService {
 
   private extractWalletBundle(bundle: any) {
     return bundle?.data || bundle || {};
-  }
-
-  private wrapSuccess(data: any) {
-    return {
-      success: true,
-      data,
-    };
   }
 
   // 1. Get Wallet Balance - Current balance dekhna
@@ -38,11 +23,11 @@ class FinanceService {
         data: { balance: walletData.balance || 0 }
       };
     } catch (error) {
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
 
       const bundle = this.extractWalletBundle(await this.getWalletBundle());
       const wallet = bundle?.overview?.wallet || bundle?.overview || {};
-      return this.wrapSuccess({ balance: wallet.balance || 0 });
+      return wrapSuccess({ balance: wallet.balance || 0 });
     }
   }
 
@@ -52,11 +37,11 @@ class FinanceService {
       const response = await apiClient.get(API_CONFIG.ENDPOINTS.FINANCE.WALLET);
       return response.data;
     } catch (error) {
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
 
       const bundle = this.extractWalletBundle(await this.getWalletBundle());
       const wallet = bundle?.overview?.wallet || bundle?.overview || {};
-      return this.wrapSuccess(wallet);
+      return wrapSuccess(wallet);
     }
   }
 
@@ -68,10 +53,10 @@ class FinanceService {
       );
       return response.data;
     } catch (error) {
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
 
       const bundle = this.extractWalletBundle(await this.getWalletBundle());
-      return this.wrapSuccess(bundle?.overview || {});
+      return wrapSuccess(bundle?.overview || {});
     }
   }
 
@@ -84,10 +69,10 @@ class FinanceService {
       );
       return response.data;
     } catch (error) {
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
 
       const bundle = this.extractWalletBundle(await this.getWalletBundle());
-      return this.wrapSuccess(bundle?.ledger || {});
+      return wrapSuccess(bundle?.ledger || {});
     }
   }
 
@@ -97,11 +82,11 @@ class FinanceService {
       const response = await apiClient.get(API_CONFIG.ENDPOINTS.FINANCE.TOPUP_CONFIG);
       return response.data;
     } catch (error) {
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
 
       const bundle = this.extractWalletBundle(await this.getWalletBundle());
       const topupConfig = bundle?.topup_config || bundle?.overview || {};
-      return this.wrapSuccess(topupConfig);
+      return wrapSuccess(topupConfig);
     }
   }
 
@@ -114,7 +99,7 @@ class FinanceService {
       // Fallback calculation if API not available
       const processingFee = 0; // 0% fee as per current implementation
       const total = amount + processingFee;
-      return this.wrapSuccess({
+      return wrapSuccess({
         amount,
         processingFee,
         total,
@@ -132,7 +117,7 @@ class FinanceService {
       });
       return response.data;
     } catch (error) {
-      if (!this.isNotFoundError(error)) throw error;
+      if (!isNotFoundError(error)) throw error;
 
       const response = await apiClient.post('/api/app/wallet/add-funds', {
         amount,
@@ -254,7 +239,7 @@ class FinanceService {
       const response = await apiClient.get(API_CONFIG.ENDPOINTS.FINANCE.TRANSACTION_HISTORY, { params });
       return response.data;
     } catch (error) {
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
 
       // Fallback to ledger endpoint
       return this.getLedger(params);

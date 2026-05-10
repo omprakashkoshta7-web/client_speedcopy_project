@@ -11,6 +11,41 @@ const STORE_NAME = 'uploadedFiles';
 class FileStorageService {
   private db: IDBDatabase | null = null;
 
+  private async runStoreRequest<T>(
+    mode: IDBTransactionMode,
+    createRequest: (objectStore: IDBObjectStore) => IDBRequest,
+    getResult: (request: IDBRequest) => T,
+    errorMessage: string,
+    successMessage?: string
+  ): Promise<T> {
+    if (!this.db) {
+      await this.init();
+    }
+
+    return new Promise((resolve, reject) => {
+      if (!this.db) {
+        reject(new Error('Database not initialized'));
+        return;
+      }
+
+      const transaction = this.db.transaction([STORE_NAME], mode);
+      const objectStore = transaction.objectStore(STORE_NAME);
+      const request = createRequest(objectStore);
+
+      request.onsuccess = () => {
+        if (successMessage) {
+          console.log(successMessage);
+        }
+        resolve(getResult(request));
+      };
+
+      request.onerror = () => {
+        console.error(errorMessage, request.error);
+        reject(request.error);
+      };
+    });
+  }
+
   /**
    * Initialize IndexedDB
    */
@@ -85,149 +120,63 @@ class FileStorageService {
    * Save file to IndexedDB
    */
   async saveFile(file: any): Promise<void> {
-    if (!this.db) {
-      await this.init();
-    }
-
-    return new Promise((resolve, reject) => {
-      if (!this.db) {
-        reject(new Error('Database not initialized'));
-        return;
-      }
-
-      const transaction = this.db.transaction([STORE_NAME], 'readwrite');
-      const objectStore = transaction.objectStore(STORE_NAME);
-      
-      const request = objectStore.put(file);
-
-      request.onsuccess = () => {
-        console.log('✅ File saved to IndexedDB:', file.id);
-        resolve();
-      };
-
-      request.onerror = () => {
-        console.error('❌ Failed to save file:', request.error);
-        reject(request.error);
-      };
-    });
+    return this.runStoreRequest(
+      'readwrite',
+      objectStore => objectStore.put(file),
+      () => undefined,
+      'Failed to save file:',
+      `File saved to IndexedDB: ${file.id}`
+    );
   }
 
   /**
    * Get all files from IndexedDB
    */
   async getAllFiles(): Promise<any[]> {
-    if (!this.db) {
-      await this.init();
-    }
-
-    return new Promise((resolve, reject) => {
-      if (!this.db) {
-        reject(new Error('Database not initialized'));
-        return;
-      }
-
-      const transaction = this.db.transaction([STORE_NAME], 'readonly');
-      const objectStore = transaction.objectStore(STORE_NAME);
-      const request = objectStore.getAll();
-
-      request.onsuccess = () => {
-        resolve(request.result || []);
-      };
-
-      request.onerror = () => {
-        console.error('❌ Failed to get files:', request.error);
-        reject(request.error);
-      };
-    });
+    return this.runStoreRequest(
+      'readonly',
+      objectStore => objectStore.getAll(),
+      request => request.result || [],
+      'Failed to get files:'
+    );
   }
 
   /**
    * Get a single file from IndexedDB by ID
    */
   async getFile(fileId: string): Promise<any | null> {
-    if (!this.db) {
-      await this.init();
-    }
-
-    return new Promise((resolve, reject) => {
-      if (!this.db) {
-        reject(new Error('Database not initialized'));
-        return;
-      }
-
-      const transaction = this.db.transaction([STORE_NAME], 'readonly');
-      const objectStore = transaction.objectStore(STORE_NAME);
-      const request = objectStore.get(fileId);
-
-      request.onsuccess = () => {
-        resolve(request.result || null);
-      };
-
-      request.onerror = () => {
-        console.error('❌ Failed to get file:', request.error);
-        reject(request.error);
-      };
-    });
+    return this.runStoreRequest(
+      'readonly',
+      objectStore => objectStore.get(fileId),
+      request => request.result || null,
+      'Failed to get file:'
+    );
   }
 
   /**
    * Delete file from IndexedDB
    */
   async deleteFile(fileId: string): Promise<void> {
-    if (!this.db) {
-      await this.init();
-    }
-
-    return new Promise((resolve, reject) => {
-      if (!this.db) {
-        reject(new Error('Database not initialized'));
-        return;
-      }
-
-      const transaction = this.db.transaction([STORE_NAME], 'readwrite');
-      const objectStore = transaction.objectStore(STORE_NAME);
-      const request = objectStore.delete(fileId);
-
-      request.onsuccess = () => {
-        console.log('✅ File deleted from IndexedDB:', fileId);
-        resolve();
-      };
-
-      request.onerror = () => {
-        console.error('❌ Failed to delete file:', request.error);
-        reject(request.error);
-      };
-    });
+    return this.runStoreRequest(
+      'readwrite',
+      objectStore => objectStore.delete(fileId),
+      () => undefined,
+      'Failed to delete file:',
+      `File deleted from IndexedDB: ${fileId}`
+    );
   }
 
   /**
    * Clear all files from IndexedDB
    */
   async clearAllFiles(): Promise<void> {
-    if (!this.db) {
-      await this.init();
-    }
-
-    return new Promise((resolve, reject) => {
-      if (!this.db) {
-        reject(new Error('Database not initialized'));
-        return;
-      }
-
-      const transaction = this.db.transaction([STORE_NAME], 'readwrite');
-      const objectStore = transaction.objectStore(STORE_NAME);
-      const request = objectStore.clear();
-
-      request.onsuccess = () => {
-        console.log('✅ All files cleared from IndexedDB');
-        resolve();
-      };
-
-      request.onerror = () => {
-        console.error('❌ Failed to clear files:', request.error);
-        reject(request.error);
-      };
-    });
+    return this.runStoreRequest(
+      'readwrite',
+      objectStore => objectStore.clear(),
+      () => undefined,
+      'Failed to clear files:',
+      'All files cleared from IndexedDB'
+    );
   }
 
   /**

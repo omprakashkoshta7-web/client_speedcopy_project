@@ -1,5 +1,6 @@
 import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
+import { isRouteNotFoundError, wrapSuccess } from './api-response.utils';
 
 // ============================================
 // TypeScript Interfaces - Match Backend Schema
@@ -134,23 +135,6 @@ export interface SavePrintConfigData {
  * Implements all 10 Printing Product APIs with fallback support
  */
 class PrintingService {
-  private isNotFoundError(error: any) {
-    return error?.response?.status === 404;
-  }
-
-  private isRouteNotFoundError(error: any) {
-    return this.isNotFoundError(error) && 
-           error?.response?.data?.message === 'Route not found';
-  }
-
-  private wrapSuccess(data: any, message?: string) {
-    return { 
-      success: true, 
-      data,
-      ...(message && { message })
-    };
-  }
-
   // ============================================
   // 1. Home & Document Types (3 APIs)
   // ============================================
@@ -168,10 +152,10 @@ class PrintingService {
     } catch (error) {
       console.warn('⚠️ Printing home API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback data
-      return this.wrapSuccess({
+      return wrapSuccess({
         sections: [
           {
             id: 'document_printing',
@@ -211,11 +195,11 @@ class PrintingService {
     } catch (error) {
       console.warn('⚠️ Document types API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage or empty array
       const cached = localStorage.getItem('speedcopy_document_types');
-      return this.wrapSuccess(cached ? JSON.parse(cached) : []);
+      return wrapSuccess(cached ? JSON.parse(cached) : []);
     }
   }
 
@@ -232,14 +216,14 @@ class PrintingService {
     } catch (error) {
       console.warn('⚠️ Document type API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback: Get from all document types
       const allTypes = await this.getDocumentTypes();
       const type = allTypes.data.find(t => t.id === typeId);
       
       if (type) {
-        return this.wrapSuccess(type);
+        return wrapSuccess(type);
       }
       
       throw new Error('Document type not found');
@@ -263,10 +247,10 @@ class PrintingService {
     } catch (error) {
       console.warn('⚠️ Service packages API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback data
-      return this.wrapSuccess([
+      return wrapSuccess([
         {
           id: 'standard',
           name: 'Standard',
@@ -368,12 +352,12 @@ class PrintingService {
     } catch (error) {
       console.warn('⚠️ Get print config failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
       const cached = localStorage.getItem(`speedcopy_print_config_${configId}`);
       if (cached) {
-        return this.wrapSuccess(JSON.parse(cached));
+        return wrapSuccess(JSON.parse(cached));
       }
       
       throw new Error('Print configuration not found');
@@ -402,10 +386,10 @@ class PrintingService {
     } catch (error) {
       console.warn('⚠️ Pickup locations API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to empty array
-      return this.wrapSuccess([]);
+      return wrapSuccess([]);
     }
   }
 
@@ -426,9 +410,9 @@ class PrintingService {
     } catch (error) {
       console.warn('⚠️ Printing categories API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
-      return this.wrapSuccess([]);
+      return wrapSuccess([]);
     }
   }
 
@@ -449,9 +433,9 @@ class PrintingService {
     } catch (error) {
       console.warn('⚠️ Printing products API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
-      return this.wrapSuccess({ products: [], meta: { page: 1, limit: 10, total: 0, totalPages: 0 } });
+      return wrapSuccess({ products: [], meta: { page: 1, limit: 10, total: 0, totalPages: 0 } });
     }
   }
 
@@ -557,4 +541,3 @@ class PrintingService {
 }
 
 export default new PrintingService();
-

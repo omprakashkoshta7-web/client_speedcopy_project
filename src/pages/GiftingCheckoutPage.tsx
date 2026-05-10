@@ -9,6 +9,7 @@ import orderService from '../services/order.service';
 import walletService from '../services/wallet.service';
 import paymentService from '../services/payment.service';
 import PaymentMethodSelector, { type PaymentMethodType } from '../components/PaymentMethodSelector';
+import PageLoadingSkeleton from '../components/PageLoadingSkeleton';
 
 type PaymentMethod = PaymentMethodType;
 
@@ -279,16 +280,7 @@ const GiftingCheckoutPage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div style={{ backgroundColor: '#f0f0f0', minHeight: '100vh' }}>
-        <Navbar />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-          <div className="animate-pulse">
-            <div className="bg-white rounded-2xl h-96" />
-          </div>
-        </div>
-      </div>
-    );
+    return <PageLoadingSkeleton />;
   }
 
   const totalAmount = (orderSummary?.subtotal || 0) + (orderSummary?.deliveryFee || 0) - (orderSummary?.discount || 0);

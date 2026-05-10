@@ -4,6 +4,8 @@ import { fabric } from 'fabric';
 import { ArrowLeft, Plus, Trash2, Type, Upload } from 'lucide-react';
 import productService from '../services/product.service';
 import orderService from '../services/order.service';
+import UploadReadyActions from '../components/UploadReadyActions';
+import { saveReadyPrintFile } from '../utils/readyPrintFile';
 
 interface Product {
   _id: string;
@@ -244,12 +246,7 @@ const SimpleDesignEditorPage: React.FC = () => {
         } else if (file.type === 'application/pdf') {
           alert('PDF uploaded successfully! This will be processed during order fulfillment.');
           // Store PDF info for later processing
-          localStorage.setItem('readyPrintFile', JSON.stringify({
-            name: file.name,
-            type: file.type,
-            size: file.size,
-            data: dataUrl
-          }));
+          saveReadyPrintFile(file, dataUrl);
         }
       };
       reader.readAsDataURL(file);
@@ -342,20 +339,10 @@ const SimpleDesignEditorPage: React.FC = () => {
               onChange={handleReadyFileUpload}
               className="hidden"
             />
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowUploadModal(false)}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => readyFileInputRef.current?.click()}
-                className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 font-semibold"
-              >
-                Choose Files
-              </button>
-            </div>
+            <UploadReadyActions
+              onCancel={() => setShowUploadModal(false)}
+              onChoose={() => readyFileInputRef.current?.click()}
+            />
           </div>
         </div>
       )}

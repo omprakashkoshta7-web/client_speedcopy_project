@@ -1,5 +1,6 @@
 import apiClient from './api.service';
 import { API_CONFIG } from '../config/api.config';
+import { isRouteNotFoundError, wrapSuccess } from './api-response.utils';
 
 // Wishlist item interface matching backend schema
 export interface WishlistItem {
@@ -37,23 +38,6 @@ interface WishlistActionResponse {
  */
 class WishlistService {
   private STORAGE_KEY = 'speedcopy_wishlist';
-
-  private isNotFoundError(error: any) {
-    return error?.response?.status === 404;
-  }
-
-  private isRouteNotFoundError(error: any) {
-    return this.isNotFoundError(error) && 
-           error?.response?.data?.message === 'Route not found';
-  }
-
-  private wrapSuccess(data: any, message?: string) {
-    return { 
-      success: true, 
-      data,
-      ...(message && { message })
-    };
-  }
 
   // Get wishlist from localStorage
   private getLocalWishlist(): WishlistItem[] {
@@ -93,16 +77,16 @@ class WishlistService {
       // Sync with localStorage
       this.saveLocalWishlist(wishlistData);
       
-      return this.wrapSuccess(wishlistData);
+      return wrapSuccess(wishlistData);
     } catch (error) {
       console.warn('⚠️ Wishlist API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
       const localWishlist = this.getLocalWishlist();
       console.log('📦 Using local wishlist:', localWishlist.length, 'items');
-      return this.wrapSuccess(localWishlist);
+      return wrapSuccess(localWishlist);
     }
   }
 
@@ -138,7 +122,7 @@ class WishlistService {
     } catch (error) {
       console.warn('⚠️ Add to wishlist API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
       const localWishlist = this.getLocalWishlist();
@@ -199,7 +183,7 @@ class WishlistService {
     } catch (error) {
       console.warn('⚠️ Remove from wishlist API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
       const localWishlist = this.getLocalWishlist();
@@ -237,7 +221,7 @@ class WishlistService {
     } catch (error) {
       console.warn('⚠️ Clear wishlist API failed:', error);
       
-      if (!this.isRouteNotFoundError(error)) throw error;
+      if (!isRouteNotFoundError(error)) throw error;
       
       // Fallback to localStorage
       this.saveLocalWishlist([]);

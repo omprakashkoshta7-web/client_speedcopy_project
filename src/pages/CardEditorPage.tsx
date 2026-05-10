@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Save, Palette, Type, Layout, Layers, ShoppingCart, Upload, X } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
+import UploadReadyActions from '../components/UploadReadyActions';
+import { saveReadyPrintFile } from '../utils/readyPrintFile';
 
 const CardEditorPage: React.FC = () => {
   const navigate = useNavigate();
@@ -227,12 +229,7 @@ const CardEditorPage: React.FC = () => {
         alert('✅ Ready-to-print card design uploaded! You can now add to cart.');
       } else if (file.type === 'application/pdf') {
         alert('PDF uploaded successfully! This will be processed during order fulfillment.');
-        localStorage.setItem('readyPrintFile', JSON.stringify({
-          name: file.name,
-          type: file.type,
-          size: file.size,
-          data: dataUrl
-        }));
+        saveReadyPrintFile(file, dataUrl);
       }
     };
     reader.readAsDataURL(file);
@@ -268,20 +265,11 @@ const CardEditorPage: React.FC = () => {
               onChange={handleReadyFileUpload}
               className="hidden"
             />
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowUploadModal(false)}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => readyFileInputRef.current?.click()}
-                className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 font-semibold"
-              >
-                Choose File
-              </button>
-            </div>
+            <UploadReadyActions
+              onCancel={() => setShowUploadModal(false)}
+              onChoose={() => readyFileInputRef.current?.click()}
+              chooseLabel="Choose File"
+            />
           </div>
         </div>
       )}

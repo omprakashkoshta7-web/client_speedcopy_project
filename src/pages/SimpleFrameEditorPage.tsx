@@ -4,6 +4,8 @@ import productService from '../services/product.service';
 import orderService from '../services/order.service';
 import designService, { type Customization, type CustomizationAsset } from '../services/design.service';
 import { useAuth } from '../context/AuthContext';
+import UploadReadyActions from '../components/UploadReadyActions';
+import { saveReadyPrintFile } from '../utils/readyPrintFile';
 
 // Google Fonts to load
 const FONTS = [
@@ -882,12 +884,7 @@ const SimpleFrameEditorPage: React.FC = () => {
           alert('✅ Ready-to-print design uploaded! You can now add to cart.');
         } else if (file.type === 'application/pdf') {
           alert('PDF uploaded successfully! This will be processed during order fulfillment.');
-          localStorage.setItem('readyPrintFile', JSON.stringify({
-            name: file.name,
-            type: file.type,
-            size: file.size,
-            data: dataUrl
-          }));
+          saveReadyPrintFile(file, dataUrl);
         }
       };
       reader.readAsDataURL(file);
@@ -1005,20 +1002,10 @@ const SimpleFrameEditorPage: React.FC = () => {
                 <li>• JPG/JPEG (300 DPI)</li>
               </ul>
             </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowUploadModal(false)}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => readyFileInputRef.current?.click()}
-                className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 font-semibold"
-              >
-                Choose Files
-              </button>
-            </div>
+            <UploadReadyActions
+              onCancel={() => setShowUploadModal(false)}
+              onChoose={() => readyFileInputRef.current?.click()}
+            />
           </div>
         </div>
       )}
