@@ -13,6 +13,23 @@ import PageLoadingSkeleton from '../components/PageLoadingSkeleton';
 
 type PaymentMethod = PaymentMethodType;
 
+const normalizeCartItems = (value: any): any[] => {
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== 'object') return [];
+
+  if (Array.isArray(value.data?.items)) return value.data.items;
+  if (value.data?.items && typeof value.data.items === 'object') {
+    return Object.values(value.data.items).flatMap((items) => Array.isArray(items) ? items : []);
+  }
+
+  if (Array.isArray(value.items)) return value.items;
+  if (value.items && typeof value.items === 'object') {
+    return Object.values(value.items).flatMap((items) => Array.isArray(items) ? items : []);
+  }
+
+  return [];
+};
+
 const CheckoutPage: React.FC = () => {
   const [method, setMethod] = useState<PaymentMethod>('razorpay');
   const [orderSummary, setOrderSummary] = useState<any>(null);
@@ -65,7 +82,7 @@ const CheckoutPage: React.FC = () => {
         // Filter cart items by flow if passed from CartPage
         const flowFilter = (location.state as any)?.flow || '';
         const rawCart = cartRes.data || cartRes || {};
-        const allItems = rawCart.items || [];
+        const allItems = normalizeCartItems(rawCart);
         const filteredItems = flowFilter
           ? allItems.filter((item: any) => item.flowType === flowFilter)
           : allItems;
@@ -194,7 +211,7 @@ const CheckoutPage: React.FC = () => {
   const handlePayment = async () => {
     try {
       setProcessing(true);
-      const cartItems = orderSummary?.items || [];
+      const cartItems = normalizeCartItems(orderSummary);
 
       if (!selectedAddress) {
         alert('Please select a delivery address');

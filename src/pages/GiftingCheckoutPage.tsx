@@ -13,6 +13,23 @@ import PageLoadingSkeleton from '../components/PageLoadingSkeleton';
 
 type PaymentMethod = PaymentMethodType;
 
+const normalizeCartItems = (value: any): any[] => {
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== 'object') return [];
+
+  if (Array.isArray(value.data?.items)) return value.data.items;
+  if (value.data?.items && typeof value.data.items === 'object') {
+    return Object.values(value.data.items).flatMap((items) => Array.isArray(items) ? items : []);
+  }
+
+  if (Array.isArray(value.items)) return value.items;
+  if (value.items && typeof value.items === 'object') {
+    return Object.values(value.items).flatMap((items) => Array.isArray(items) ? items : []);
+  }
+
+  return [];
+};
+
 const GiftingCheckoutPage: React.FC = () => {
   const [method, setMethod] = useState<PaymentMethod>('razorpay');
   const [orderSummary, setOrderSummary] = useState<any>(null);
@@ -43,7 +60,7 @@ const GiftingCheckoutPage: React.FC = () => {
 
         // Filter cart items by gifting flow
         const rawCart = cartRes.data || cartRes || {};
-        const allItems = rawCart.items || [];
+        const allItems = normalizeCartItems(rawCart);
         const filteredItems = allItems.filter((item: any) => item.flowType === 'gifting');
         const filteredSubtotal = filteredItems.reduce(
           (sum: number, item: any) => sum + ((item.unitPrice || item.price || 0) * (item.quantity || 1)), 0
@@ -128,7 +145,7 @@ const GiftingCheckoutPage: React.FC = () => {
   const handlePayment = async () => {
     try {
       setProcessing(true);
-      const cartItems = orderSummary?.items || [];
+      const cartItems = normalizeCartItems(orderSummary);
 
       if (!selectedAddress) {
         alert('Please select a delivery address');
@@ -160,7 +177,7 @@ const GiftingCheckoutPage: React.FC = () => {
         const items = cartItems.map((item: any) => ({
           productId: item.productId || item.id || 'unknown',
           productName: item.productName || item.name || 'Product',
-          flowType: 'gifting',
+          flowType: 'gifting' as const,
           designId: item.designId || item.design_id,
           quantity: item.quantity || 1,
           unitPrice: item.unitPrice || item.price || 0,
